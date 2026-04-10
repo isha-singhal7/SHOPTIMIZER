@@ -1,0 +1,237 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Product Matchmaker — Crisp Slate/Indigo palette */
+    /* Shopping/decision-support product: precise, trustworthy, data-dense */
+
+    --background: 220 20% 97%;
+    --foreground: 222 25% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 25% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 25% 12%;
+    --primary: 243 75% 59%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 14% 93%;
+    --secondary-foreground: 222 25% 20%;
+    --muted: 220 14% 93%;
+    --muted-foreground: 220 9% 47%;
+    --accent: 243 75% 95%;
+    --accent-foreground: 243 75% 35%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 88%;
+    --input: 220 13% 88%;
+    --ring: 243 75% 59%;
+    --radius: 0.5rem;
+
+    /* Custom semantic tokens */
+    --color-match-high: 158 64% 38%;
+    --color-match-mid: 37 92% 50%;
+    --color-match-low: 0 72% 51%;
+    --color-score-fill: 243 75% 59%;
+    --sidebar-background: 222 25% 10%;
+    --sidebar-foreground: 220 14% 78%;
+    --sidebar-primary: 243 75% 65%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 222 25% 16%;
+    --sidebar-accent-foreground: 220 14% 90%;
+    --sidebar-border: 222 25% 18%;
+    --sidebar-ring: 243 75% 59%;
+  }
+
+  .dark {
+    --background: 222 25% 8%;
+    --foreground: 220 14% 90%;
+    --card: 222 25% 11%;
+    --card-foreground: 220 14% 90%;
+    --popover: 222 25% 11%;
+    --popover-foreground: 220 14% 90%;
+    --primary: 243 75% 65%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 222 25% 16%;
+    --secondary-foreground: 220 14% 80%;
+    --muted: 222 25% 16%;
+    --muted-foreground: 220 9% 55%;
+    --accent: 243 75% 20%;
+    --accent-foreground: 243 75% 80%;
+    --destructive: 0 72% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 222 25% 18%;
+    --input: 222 25% 18%;
+    --ring: 243 75% 65%;
+
+    --color-match-high: 158 64% 45%;
+    --color-match-mid: 37 92% 55%;
+    --color-match-low: 0 72% 60%;
+    --color-score-fill: 243 75% 65%;
+    --sidebar-background: 222 25% 7%;
+    --sidebar-foreground: 220 14% 70%;
+    --sidebar-primary: 243 75% 65%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 222 25% 14%;
+    --sidebar-accent-foreground: 220 14% 85%;
+    --sidebar-border: 222 25% 14%;
+    --sidebar-ring: 243 75% 65%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    box-sizing: border-box;
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground;
+    min-height: 100dvh;
+    font-family: 'Inter', 'Helvetica Neue', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+}
+
+@layer utilities {
+  /* Elevation system */
+  .hover-elevate {
+    transition: box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .hover-elevate:hover {
+    box-shadow: 0 4px 16px hsl(var(--foreground) / 0.08), 0 1px 4px hsl(var(--foreground) / 0.05);
+    transform: translateY(-1px);
+  }
+  .active-elevate-2:active {
+    box-shadow: 0 8px 24px hsl(var(--foreground) / 0.12);
+    transform: translateY(-2px);
+  }
+  .no-default-active-elevate:active {
+    transform: none;
+    box-shadow: none;
+  }
+  .toggle-elevate {
+    transition: box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .toggle-elevated {
+    box-shadow: 0 2px 8px hsl(var(--primary) / 0.3);
+  }
+}
+
+/* Score bar animations */
+@keyframes scoreGrow {
+  from { width: 0%; }
+  to { width: var(--target-width); }
+}
+
+.score-bar-fill {
+  animation: scoreGrow 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Skeleton shimmer */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    hsl(var(--muted)) 25%,
+    hsl(var(--secondary)) 50%,
+    hsl(var(--muted)) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s ease-in-out infinite;
+  border-radius: 6px;
+}
+
+/* Match score colors */
+.match-high { color: hsl(var(--color-match-high)); }
+.match-mid { color: hsl(var(--color-match-mid)); }
+.match-low { color: hsl(var(--color-match-low)); }
+.bg-match-high { background-color: hsl(var(--color-match-high)); }
+.bg-match-mid { background-color: hsl(var(--color-match-mid)); }
+.bg-match-low { background-color: hsl(var(--color-match-low)); }
+
+/* Compact table rows */
+.data-table tr:hover td {
+  background-color: hsl(var(--muted) / 0.5);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground) / 0.5); }
+
+/* Search input focus ring */
+.search-input:focus-within {
+  box-shadow: 0 0 0 2px hsl(var(--primary) / 0.3), 0 4px 20px hsl(var(--primary) / 0.1);
+}
+
+/* Radar chart polygon */
+.radar-grid { stroke: hsl(var(--border)); fill: none; }
+.radar-fill { fill: hsl(var(--primary) / 0.15); stroke: hsl(var(--primary)); stroke-width: 1.5; }
+
+/* Confidence badge */
+.badge-great-match { background: hsl(var(--color-match-high) / 0.12); color: hsl(var(--color-match-high)); border: 1px solid hsl(var(--color-match-high) / 0.25); }
+.badge-good-value { background: hsl(var(--color-match-mid) / 0.12); color: hsl(var(--color-match-mid)); border: 1px solid hsl(var(--color-match-mid) / 0.25); }
+.badge-mixed-reviews { background: hsl(var(--color-match-low) / 0.1); color: hsl(var(--color-match-low)); border: 1px solid hsl(var(--color-match-low) / 0.2); }
+.badge-top-rated { background: hsl(var(--primary) / 0.1); color: hsl(var(--primary)); border: 1px solid hsl(var(--primary) / 0.2); }
+
+/* Source pill colors */
+.source-retail { background: hsl(243 75% 59% / 0.1); color: hsl(243 75% 45%); }
+.dark .source-retail { color: hsl(243 75% 70%); }
+.source-editorial { background: hsl(280 65% 55% / 0.1); color: hsl(280 65% 42%); }
+.dark .source-editorial { color: hsl(280 65% 70%); }
+.source-community { background: hsl(190 80% 40% / 0.1); color: hsl(190 80% 32%); }
+.dark .source-community { color: hsl(190 80% 60%); }
+
+/* Transition for view changes */
+.view-enter { animation: viewEnter 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes viewEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Product card hover */
+.product-card {
+  transition: box-shadow 200ms ease, transform 200ms ease, border-color 200ms ease;
+}
+.product-card:hover {
+  box-shadow: 0 4px 20px hsl(var(--foreground) / 0.08);
+  transform: translateY(-2px);
+  border-color: hsl(var(--primary) / 0.3);
+}
+
+/* Compare checkbox overlay */
+.compare-check {
+  transition: opacity 150ms ease;
+}
+.product-card:not(:hover) .compare-check:not(.compare-selected) {
+  opacity: 0;
+}
+
+/* Rank number badge */
+.rank-badge {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Filter chip active state */
+.filter-chip-active {
+  background-color: hsl(var(--primary) / 0.1);
+  border-color: hsl(var(--primary) / 0.4);
+  color: hsl(var(--primary));
+}
+
+/* Sidebar custom */
+[data-sidebar="sidebar"] {
+  background: hsl(var(--sidebar-background)) !important;
+}
