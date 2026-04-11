@@ -3,8 +3,6 @@ import { createServer, type Server } from "http";
 
 const SERPAPI_KEY = process.env.SERPAPI_KEY;
 const SERPAPI_BASE = "https://serpapi.com/search.json";
-const PPLX_KEY = process.env.PPLX_KEY;
-const PPLX_BASE = "https://api.perplexity.ai/chat/completions";
 
 // ── SERPAPI TYPES ─────────────────────────────────────────────────────────────
 
@@ -335,109 +333,6 @@ const STORE_DOMAIN_MAP: Record<string, string> = {
       console.error("Search route error:", err);
       const msg = err instanceof Error ? err.message : String(err);
       return res.status(500).json({ error: "Search failed", detail: msg });
-    }
-  });
-
-  // ── AI CHAT (Perplexity) ────────────────────────────────────────────────────
-  // POST /api/ai-chat
-  // Body: { messages: [{role, content}], history?: [{role,content}] }
-  // Returns: { reply, searches: [{query, category?, minPrice?, maxPrice?, audience?}], suggestions }
-  app.post("/api/ai-chat", async (req, res) => {
-    if (!PPLX_KEY) {
-      return res.status(500).json({ error: "PPLX_KEY not configured" });
-    }
-
-    const { messages } = req.body as {
-      messages: { role: string; content: string }[];
-    };
-
-    if (!messages || !messages.length) {
-      return res.status(400).json({ error: "messages required" });
-    }
-
-    const SYSTEM_PROMPT = `You are a helpful AI shopping assistant embedded in Product Matchmaker, a product discovery app. Your job is to understand what the user wants to buy and extract actionable search queries.
-
-When the user describes what they want (e.g. "I need a gaming setup", "my running shoes are worn out", "looking for a gift for my dad who loves cooking"), you should:
-1. Reply warmly and briefly in natural language (1-2 sentences max, no markdown).
-2. Extract 1-4 specific product search queries that will find real product listings.
-3. Infer category, budget, and audience if mentioned.
-
-ALWAYS respond with valid JSON in this exact format — nothing else:
-{
-  "reply": "<your friendly 1-2 sentence response>",
-  "searches": [
-    {
-      "query": "<specific product search query>",
-      "category": "<one of: electronics, fitness, home, kitchen, beauty, baby, office, outdoors, pets, fashion or null>",
-      "minPrice": <number or null>,
-      "maxPrice": <number or null>,
-      "audience": "<womens|mens|unisex|girls|boys|baby|toddler|kids|teen or null>"
-    }
-  ],
-  "suggestions": ["<follow-up question or refinement>", "<another suggestion>"]
-}
-
-Examples:
-- "I want a gaming setup" → searches for gaming keyboard, gaming mouse, gaming headset, gaming monitor
-- "give me better running shoes" → searches for "best running shoes" with fitness category
-- "gift for my dad who loves cooking" → searches for chef knife set, cast iron skillet, etc.
-- "I need a new phone under $500" → search with maxPrice: 500, electronics category
-- If the user just chats ("hello", "thanks") without a product intent, return empty searches array and be friendly.`;
-
-    try {
-      const payload = {
-        model: "sonar",
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          ...messages,
-        ],
-        temperature: 0.2,
-        max_tokens: 800,
-      };
-
-      const response = await fetch(PPLX_BASE, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${PPLX_KEY}`,
-        },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(15000),
-      });
-
-      if (!response.ok) {
-        const text = await response.text();
-        console.error("Perplexity error:", response.status, text);
-        return res.status(502).json({ error: "AI service error", detail: text });
-      }
-
-      const data = await response.json() as {
-        choices: { message: { content: string } }[];
-      };
-
-      const raw = data.choices?.[0]?.message?.content ?? "";
-
-      // Parse the JSON response — strip any markdown code fences first
-      const cleaned = raw.replace(/```json?\s*/gi, "").replace(/```/g, "").trim();
-      let parsed: {
-        reply: string;
-        searches: { query: string; category?: string | null; minPrice?: number | null; maxPrice?: number | null; audience?: string | null }[];
-        suggestions?: string[];
-      };
-
-      try {
-        parsed = JSON.parse(cleaned);
-      } catch {
-        // Fallback: treat raw as a plain reply with no searches
-        parsed = { reply: raw.slice(0, 300), searches: [], suggestions: [] };
-      }
-
-      return res.json(parsed);
-
-    } catch (err: unknown) {
-      console.error("AI chat error:", err);
-      const msg = err instanceof Error ? err.message : String(err);
-      return res.status(500).json({ error: "AI chat failed", detail: msg });
     }
   });
 
