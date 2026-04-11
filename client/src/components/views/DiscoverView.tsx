@@ -4,15 +4,10 @@ import { STARTER_QUERIES, CATEGORY_META, Category } from '@/lib/data';
 import { Audience } from '@/lib/ranking';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, SlidersHorizontal, X, ChevronDown, ChevronUp, Sparkles, Clock, ArrowRight, Check, Ban } from 'lucide-react';
+import { Search, SlidersHorizontal, X, ChevronDown, ChevronUp, Sparkles, Clock, ArrowRight, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-// All stores surfaced in the filter UI
-const KNOWN_STORES = [
-  'Amazon', 'Walmart', 'Target', 'Best Buy',
-  'Costco', 'eBay', 'Etsy', 'Wayfair',
-  'Home Depot', 'Chewy',
-];
+
 
 export function DiscoverView() {
   const { currentQuery, setQuery, currentFilters, setFilters, runSearch, isSearching, searchHistory, filtersExpanded, setFiltersExpanded } = useApp();
@@ -49,9 +44,7 @@ export function DiscoverView() {
     currentFilters.audience ||
     currentFilters.minPrice !== undefined ||
     currentFilters.maxPrice !== undefined ||
-    currentFilters.maxShippingDays !== undefined ||
-    currentFilters.includeSites?.length ||
-    currentFilters.excludeSites?.length
+    currentFilters.maxShippingDays !== undefined
   );
 
   return (
@@ -107,15 +100,39 @@ export function DiscoverView() {
           >
             <div className="flex items-start gap-3 p-4">
               <Search size={16} className="text-muted-foreground mt-1 flex-shrink-0" />
-              <textarea
-                value={inputValue}
-                onChange={e => setInputValue(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="e.g. noise-cancelling headphones under $200 for long flights..."
-                className="flex-1 resize-none bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60 outline-none min-h-[48px] leading-relaxed"
-                rows={2}
-                data-testid="input-search-query"
-              />
+              <div className="flex-1 min-w-0">
+                <textarea
+                  value={inputValue}
+                  onChange={e => setInputValue(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="e.g. noise-cancelling headphones under $200 for long flights..."
+                  className="w-full resize-none bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60 outline-none min-h-[48px] leading-relaxed"
+                  rows={2}
+                  data-testid="input-search-query"
+                />
+                {/* Audience pills — inline under textarea */}
+                <div className="flex items-center gap-1.5 flex-wrap mt-2 pb-0.5">
+                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground mr-0.5">
+                    <Users size={11} />
+                    For:
+                  </span>
+                  {AUDIENCE_OPTIONS.map(opt => (
+                    <button
+                      key={opt.value}
+                      onClick={() => setFilters({ audience: currentFilters.audience === opt.value ? undefined : opt.value })}
+                      className={cn(
+                        'text-[11px] px-2 py-0.5 rounded-full border transition-all duration-150',
+                        currentFilters.audience === opt.value
+                          ? 'bg-primary text-primary-foreground border-primary font-medium'
+                          : 'border-border text-muted-foreground hover:border-primary/50 hover:text-foreground'
+                      )}
+                      data-testid={`audience-pill-${opt.value}`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
 
             {/* Filter chips row */}
@@ -123,10 +140,6 @@ export function DiscoverView() {
               <CategoryChip
                 value={currentFilters.category}
                 onChange={cat => setFilters({ category: cat })}
-              />
-              <AudienceChip
-                value={currentFilters.audience}
-                onChange={aud => setFilters({ audience: aud })}
               />
               <PriceChip
                 min={currentFilters.minPrice}
@@ -191,8 +204,6 @@ export function DiscoverView() {
                     minPrice: undefined,
                     maxPrice: undefined,
                     maxShippingDays: undefined,
-                    includeSites: undefined,
-                    excludeSites: undefined,
                   });
                 }}
                 className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
@@ -305,22 +316,6 @@ const AUDIENCE_OPTIONS: { value: Audience; label: string }[] = [
   { value: 'teen', label: 'Teen' },
 ];
 
-function AudienceChip({ value, onChange }: { value?: Audience; onChange: (a?: Audience) => void }) {
-  const label = value ? AUDIENCE_OPTIONS.find(o => o.value === value)?.label ?? 'For...' : 'For...';
-  return (
-    <Select value={value ?? 'all'} onValueChange={v => onChange(v === 'all' ? undefined : v as Audience)}>
-      <SelectTrigger className={cn('h-7 text-xs border-dashed gap-1.5 w-auto min-w-0', value && 'filter-chip-active border-solid')}>
-        <SelectValue>{label}</SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="all">For anyone</SelectItem>
-        {AUDIENCE_OPTIONS.map(o => (
-          <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
 
 function PriceChip({ min, max, onChange }: { min?: number; max?: number; onChange: (min?: number, max?: number) => void }) {
   const [open, setOpen] = useState(false);
@@ -396,26 +391,6 @@ function DeliveryChip({ value, onChange }: { value?: number; onChange: (days?: n
 
 function AdvancedFilters() {
   const { currentFilters, setFilters } = useApp();
-  const includeSites = currentFilters.includeSites ?? [];
-  const excludeSites = currentFilters.excludeSites ?? [];
-
-  const toggleStore = (store: string, mode: 'include' | 'exclude') => {
-    if (mode === 'include') {
-      const newExclude = excludeSites.filter(s => s !== store); // can't be in both
-      if (includeSites.includes(store)) {
-        setFilters({ includeSites: includeSites.filter(s => s !== store), excludeSites: newExclude });
-      } else {
-        setFilters({ includeSites: [...includeSites, store], excludeSites: newExclude });
-      }
-    } else {
-      const newInclude = includeSites.filter(s => s !== store);
-      if (excludeSites.includes(store)) {
-        setFilters({ excludeSites: excludeSites.filter(s => s !== store), includeSites: newInclude });
-      } else {
-        setFilters({ excludeSites: [...excludeSites, store], includeSites: newInclude });
-      }
-    }
-  };
 
   return (
     <div className="space-y-5">
@@ -450,61 +425,6 @@ function AdvancedFilters() {
             </SelectContent>
           </Select>
         </div>
-      </div>
-
-      {/* Store filter */}
-      <div>
-        <label className="text-xs font-medium text-muted-foreground mb-1 block">Shopping stores</label>
-        <p className="text-[11px] text-muted-foreground mb-2.5">
-          Click once to <span className="text-emerald-600 dark:text-emerald-400 font-medium">include only</span> selected stores, or right-click / double-click to <span className="text-red-500 font-medium">exclude</span> them.
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          {KNOWN_STORES.map(store => {
-            const isIncluded = includeSites.includes(store);
-            const isExcluded = excludeSites.includes(store);
-            return (
-              <button
-                key={store}
-                onClick={() => toggleStore(store, 'include')}
-                onContextMenu={e => { e.preventDefault(); toggleStore(store, 'exclude'); }}
-                className={cn(
-                  'flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full border transition-all',
-                  isIncluded
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 text-emerald-700 dark:text-emerald-300 font-medium'
-                    : isExcluded
-                      ? 'bg-red-50 dark:bg-red-950/40 border-red-400 text-red-600 dark:text-red-400 font-medium line-through opacity-70'
-                      : 'border-border text-muted-foreground hover:border-primary/40 hover:text-foreground'
-                )}
-                title={isIncluded ? `Only show ${store} results` : isExcluded ? `Excluding ${store}` : `Click to include only ${store} · Right-click to exclude`}
-                data-testid={`store-filter-${store.replace(/\s+/g, '-').toLowerCase()}`}
-              >
-                {isIncluded && <Check size={10} className="flex-shrink-0" />}
-                {isExcluded && <Ban size={10} className="flex-shrink-0" />}
-                {store}
-              </button>
-            );
-          })}
-        </div>
-        {(includeSites.length > 0 || excludeSites.length > 0) && (
-          <div className="flex items-center gap-3 mt-2.5">
-            {includeSites.length > 0 && (
-              <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
-                Only: {includeSites.join(', ')}
-              </span>
-            )}
-            {excludeSites.length > 0 && (
-              <span className="text-[11px] text-red-500">
-                Excluding: {excludeSites.join(', ')}
-              </span>
-            )}
-            <button
-              onClick={() => setFilters({ includeSites: [], excludeSites: [] })}
-              className="text-[11px] text-muted-foreground hover:text-foreground underline ml-auto"
-            >
-              Reset stores
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Dealbreakers + required features */}

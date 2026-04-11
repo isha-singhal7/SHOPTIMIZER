@@ -10,7 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/comp
 import {
   Search, Bookmark, BookmarkCheck, GitCompare, SlidersHorizontal,
   Star, Truck, ChevronRight, Info, Check, X, TrendingUp, RefreshCw,
-  MessageSquare, Award
+  MessageSquare, Award, Ban, Store
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PRESET_WEIGHTS, DEFAULT_WEIGHTS } from '@/lib/ranking';
@@ -31,11 +31,18 @@ const PRESET_LABELS: Record<string, string> = {
   most_reviewed: 'Most reviewed',
 };
 
+// All known store names (displayed in results store filter)
+const ALL_STORES = [
+  'Amazon', 'Walmart', 'Target', 'Best Buy',
+  'Costco', 'eBay', 'Etsy', 'Wayfair',
+  'Home Depot', 'Chewy',
+];
+
 export function ResultsView() {
   const {
     rankedResults, hasSearched, isSearching, searchError, currentQuery, sortBy, setSortBy,
     currentPreset, setPreset, currentWeights, setWeights, savedIds, compareIds,
-    toggleSaved, toggleCompare, selectProduct, setView
+    toggleSaved, toggleCompare, selectProduct, setView, currentFilters, setFilters
   } = useApp();
 
   const sortedResults = useMemo(() => {
@@ -144,7 +151,30 @@ export function ResultsView() {
 
       {/* Right: Ranking controls */}
       <aside className="w-64 flex-shrink-0 border-l border-border overflow-y-auto p-5 space-y-5">
-        <div>
+        {/* Store filter */}
+        <StoreFilter
+          activeSites={currentFilters.includeSites ?? []}
+          excludeSites={currentFilters.excludeSites ?? []}
+          onToggle={(store, mode) => {
+            const inc = currentFilters.includeSites ?? [];
+            const exc = currentFilters.excludeSites ?? [];
+            if (mode === 'include') {
+              const newExc = exc.filter(s => s !== store);
+              setFilters({
+                includeSites: inc.includes(store) ? inc.filter(s => s !== store) : [...inc, store],
+                excludeSites: newExc,
+              });
+            } else {
+              const newInc = inc.filter(s => s !== store);
+              setFilters({
+                excludeSites: exc.includes(store) ? exc.filter(s => s !== store) : [...exc, store],
+                includeSites: newInc,
+              });
+            }
+          }}
+          onReset={() => setFilters({ includeSites: [], excludeSites: [] })}
+        />
+        <div className="border-t border-border pt-5">
           <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Ranking preset</h3>
           <div className="space-y-1">
             {Object.entries(PRESET_LABELS).map(([key, label]) => (
@@ -221,6 +251,77 @@ export function ResultsView() {
           </div>
         )}
       </aside>
+    </div>
+  );
+}
+
+// ── STORE FILTER (Results sidebar) ──────────────────────────────────────────
+
+interface StoreFilterProps {
+  activeSites: string[];
+  excludeSites: string[];
+  onToggle: (store: string, mode: 'include' | 'exclude') => void;
+  onReset: () => void;
+}
+
+function StoreFilter({ activeSites, excludeSites, onToggle, onReset }: StoreFilterProps) {
+  const hasOverride = activeSites.length > 0 || excludeSites.length > 0;
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+          <Store size={11} /> Stores
+        </h3>
+        {hasOverride && (
+          <button
+            onClick={onReset}
+            className="text-[10px] text-muted-foreground hover:text-foreground underline"
+          >
+            Reset
+          </button>
+        )}
+      </div>
+      <p className="text-[10px] text-muted-foreground mb-2 leading-snug">
+        <span className="text-emerald-600 dark:text-emerald-400 font-medium">Click</span> to include only,{' '}
+        <span className="text-red-500 font-medium">right-click</span> to exclude.
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {ALL_STORES.map(store => {
+          const isActive = activeSites.includes(store);
+          const isExcluded = excludeSites.includes(store);
+          return (
+            <button
+              key={store}
+              onClick={() => onToggle(store, 'include')}
+              onContextMenu={e => { e.preventDefault(); onToggle(store, 'exclude'); }}
+              title={isActive ? `Only: ${store}` : isExcluded ? `Excluded: ${store}` : `Click: include only · Right-click: exclude`}
+              className={cn(
+                'text-[10px] px-2 py-0.5 rounded-full border transition-all',
+                isActive
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 text-emerald-700 dark:text-emerald-300 font-medium'
+                  : isExcluded
+                    ? 'bg-red-50 dark:bg-red-950/40 border-red-400 text-red-500 dark:text-red-400 font-medium line-through opacity-60'
+                    : 'border-border text-muted-foreground hover:border-primary/40 hover:text-foreground'
+              )}
+              data-testid={`result-store-${store.replace(/\s+/g, '-').toLowerCase()}`}
+            >
+              {isActive && <Check size={9} className="inline mr-0.5" />}
+              {isExcluded && <Ban size={9} className="inline mr-0.5" />}
+              {store}
+            </button>
+          );
+        })}
+      </div>
+      {activeSites.length > 0 && (
+        <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1.5">
+          Showing: {activeSites.join(', ')}
+        </p>
+      )}
+      {excludeSites.length > 0 && (
+        <p className="text-[10px] text-red-500 mt-0.5">
+          Excluded: {excludeSites.join(', ')}
+        </p>
+      )}
     </div>
   );
 }

@@ -272,25 +272,17 @@ const STORE_DOMAIN_MAP: Record<string, string> = {
     }
 
     try {
-      // Build site modifiers for the query string
-      let searchQuery = q.trim();
-      if (includeSites) {
-        const domains = includeSites.split(",").map(s => STORE_DOMAIN_MAP[s.trim()] ?? s.trim().toLowerCase()).filter(Boolean);
-        if (domains.length > 0) {
-          searchQuery += " (" + domains.map(d => `site:${d}`).join(" OR ") + ")";
-        }
-      }
-      if (excludeSites) {
-        const domains = excludeSites.split(",").map(s => STORE_DOMAIN_MAP[s.trim()] ?? s.trim().toLowerCase()).filter(Boolean);
-        for (const d of domains) searchQuery += ` -site:${d}`;
-      }
+      // NOTE: Google Shopping does not support site: operators in the query.
+      // We use a higher num and post-filter by source name instead.
+      const searchQuery = q.trim();
 
-      // Build Serpapi URL
+      // Build Serpapi URL — fetch more results to allow post-filtering
+      const fetchNum = includeSites || excludeSites ? 40 : Math.min(parseInt(num, 10) || 20, 40);
       const params = new URLSearchParams({
         engine: "google_shopping",
         q: searchQuery,
         api_key: SERPAPI_KEY,
-        num: Math.min(parseInt(num, 10) || 20, 40).toString(),
+        num: fetchNum.toString(),
         hl: "en",
         gl: "us",
       });
@@ -320,10 +312,13 @@ const STORE_DOMAIN_MAP: Record<string, string> = {
         const days = parseInt(maxDays, 10);
         results = results.filter(r => parseShippingDays(r.delivery) <= days);
       }
-      // Post-filter by store name if includeSites was specified (belt + suspenders)
+      // Post-filter by store name.
+      // includeSites is a SOFT preference: if filtering would return fewer than 4 results,
+      // fall back to all results so the user always sees something.
       if (includeSites) {
         const allowed = includeSites.split(",").map(s => s.trim().toLowerCase());
-        results = results.filter(r => allowed.some(a => r.source.toLowerCase().includes(a)));
+        const filtered = results.filter(r => allowed.some(a => r.source.toLowerCase().includes(a)));
+        results = filtered.length >= 4 ? filtered : results;
       }
       if (excludeSites) {
         const blocked = excludeSites.split(",").map(s => s.trim().toLowerCase());

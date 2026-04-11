@@ -9,6 +9,64 @@ import { ThemeProvider } from '@/components/ThemeProvider';
 import { AppShell } from '@/components/AppShell';
 import { apiRequest } from '@/lib/queryClient';
 
+// ── SMART DEFAULT SITES ────────────────────────────────────────────────────────
+// Returns a list of stores most likely to carry this type of product.
+// These become the default includeSites when the user hasn't manually overridden.
+function getDefaultSitesForQuery(query: string, category?: string): string[] {
+  const q = query.toLowerCase();
+
+  // Electronics / audio / gadgets
+  if (category === 'electronics' || /headphone|earbud|speaker|laptop|computer|monitor|keyboard|mouse|tablet|ipad|phone|charger|cable|tv|camera|printer|drone|smartwatch|apple|samsung|sony|bose|lg|dell|hp |lenovo/.test(q)) {
+    return ['Amazon', 'Best Buy', 'Walmart', 'Target'];
+  }
+  // Shoes / footwear / athletic
+  if (category === 'fitness' || /\bshoe|sneaker|boot|sandal|running|trainer|athletic|footwear|nike|adidas|new balance|asics|hoka|brooks|saucony|reebok/.test(q)) {
+    return ['Amazon', 'Walmart', 'Target', 'eBay'];
+  }
+  // Clothing / apparel / fashion
+  if (/\b(shirt|dress|pant|jacket|coat|hoodie|sweater|jeans|legging|shorts|skirt|swimsuit|underwear|bra|socks|apparel|clothing|fashion|outfit)\b/.test(q)) {
+    return ['Amazon', 'Walmart', 'Target', 'eBay'];
+  }
+  // Home / furniture / decor
+  if (category === 'home' || /sofa|couch|chair|desk|table|bed|mattress|lamp|rug|curtain|pillow|shelf|cabinet|drawer|storage|furniture|decor|organizer/.test(q)) {
+    return ['Amazon', 'Wayfair', 'Target', 'Walmart'];
+  }
+  // Kitchen / appliances / cooking
+  if (category === 'kitchen' || /\b(coffee|blender|toaster|microwave|air fryer|instant pot|cookware|pan|pot|knife|utensil|kitchen|dishwasher|refrigerator|oven|mixer)\b/.test(q)) {
+    return ['Amazon', 'Walmart', 'Target', 'Best Buy'];
+  }
+  // Tools / home improvement / garden
+  if (/\b(drill|saw|hammer|wrench|tool|ladder|garden|plant|lawn|mower|hose|power tool|home depot)\b/.test(q)) {
+    return ['Amazon', 'Home Depot', 'Walmart', 'Target'];
+  }
+  // Baby / kids / toys
+  if (category === 'baby' || /\b(baby|toddler|diaper|formula|stroller|crib|car seat|toy|lego|puzzle|kids|children|nursery)\b/.test(q)) {
+    return ['Amazon', 'Walmart', 'Target'];
+  }
+  // Pet supplies
+  if (/\b(dog|cat|pet|puppy|kitten|bird|fish|hamster|leash|collar|crate|aquarium|litter|kibble|treat)\b/.test(q)) {
+    return ['Amazon', 'Chewy', 'Walmart', 'Target'];
+  }
+  // Beauty / skincare / personal care
+  if (category === 'beauty' || /\b(moisturizer|serum|sunscreen|cleanser|toner|lipstick|foundation|mascara|perfume|shampoo|conditioner|skincare|makeup|beauty|lotion|cream|spf)\b/.test(q)) {
+    return ['Amazon', 'Walmart', 'Target'];
+  }
+  // Sports / outdoor / fitness equipment
+  if (/\b(yoga|gym|workout|dumbbell|barbell|weight|treadmill|bike|helmet|tent|sleeping bag|hiking|camping|outdoor|fishing|golf|tennis|basketball)\b/.test(q)) {
+    return ['Amazon', 'Walmart', 'Target', 'eBay'];
+  }
+  // Handmade / craft / unique / vintage
+  if (/\b(handmade|custom|vintage|antique|craft|personalized|unique|artisan|jewelry|necklace|ring|bracelet|earring)\b/.test(q)) {
+    return ['Etsy', 'Amazon', 'eBay'];
+  }
+  // Books / media / office supplies
+  if (category === 'office' || /\b(book|notebook|journal|pen|pencil|paper|printer|desk|monitor|office|stationery)\b/.test(q)) {
+    return ['Amazon', 'Walmart', 'Target', 'Best Buy'];
+  }
+  // Default: broad coverage
+  return ['Amazon', 'Walmart', 'Target', 'Best Buy'];
+}
+
 export default function App() {
   const [state, setState] = useState<AppState>(INITIAL_STATE);
 
@@ -56,12 +114,20 @@ export default function App() {
       const enrichedQuery = audiencePrefix && !query.toLowerCase().includes(audiencePrefix)
         ? `${audiencePrefix} ${query}` : query;
 
+      // Determine which sites to search: user-overridden take priority, otherwise smart defaults
+      const userHasSetSites = filters.includeSites && filters.includeSites.length > 0;
+      const activeSites = userHasSetSites
+        ? filters.includeSites!
+        : getDefaultSitesForQuery(query, filters.category);
+      // Merge smart defaults into filters so ResultsView can display them
+      filters = { ...filters, includeSites: activeSites };
+
       // Build query params for the API
       const params = new URLSearchParams({ q: enrichedQuery, num: '20' });
       if (filters.minPrice !== undefined) params.set('minPrice', String(filters.minPrice));
       if (filters.maxPrice !== undefined) params.set('maxPrice', String(filters.maxPrice));
       if (filters.maxShippingDays !== undefined) params.set('maxDays', String(filters.maxShippingDays));
-      if (filters.includeSites?.length) params.set('includeSites', filters.includeSites.join(','));
+      if (activeSites.length) params.set('includeSites', activeSites.join(','));
       if (filters.excludeSites?.length) params.set('excludeSites', filters.excludeSites.join(','));
 
       // Fire the async fetch outside of setState
