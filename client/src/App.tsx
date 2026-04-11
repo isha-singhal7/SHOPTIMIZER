@@ -118,7 +118,16 @@ export default function App() {
   const toggleSaved = useCallback((id: string) => {
     setState(prev => {
       const has = prev.savedIds.includes(id);
-      return { ...prev, savedIds: has ? prev.savedIds.filter(x => x !== id) : [...prev.savedIds, id] };
+      if (has) {
+        const { [id]: _removed, ...rest } = prev.savedProducts;
+        return { ...prev, savedIds: prev.savedIds.filter(x => x !== id), savedProducts: rest };
+      }
+      // Find product in current ranked results to store the full object
+      const product = prev.rankedResults.find(r => r.product.id === id)?.product;
+      const newSavedProducts = product
+        ? { ...prev.savedProducts, [id]: product }
+        : prev.savedProducts;
+      return { ...prev, savedIds: [...prev.savedIds, id], savedProducts: newSavedProducts };
     });
   }, []);
 

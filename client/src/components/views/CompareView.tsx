@@ -1,5 +1,5 @@
 import { useApp } from '@/lib/store';
-import { ALL_PRODUCTS } from '@/lib/data';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -9,8 +9,9 @@ import { cn } from '@/lib/utils';
 export function CompareView() {
   const { compareIds, clearCompare, toggleCompare, rankedResults, selectProduct, setView } = useApp();
 
-  const products = compareIds.map(id => ALL_PRODUCTS.find(p => p.id === id)).filter(Boolean) as typeof ALL_PRODUCTS;
+  // Look up from live rankedResults (works for both Serpapi and demo data)
   const ranked = compareIds.map(id => rankedResults.find(r => r.product.id === id)).filter(Boolean);
+  const products = ranked.map(r => r!.product);
 
   if (products.length === 0) {
     return (

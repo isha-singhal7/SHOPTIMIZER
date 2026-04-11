@@ -1,5 +1,5 @@
 import { useApp } from '@/lib/store';
-import { ALL_PRODUCTS, CATEGORY_META } from '@/lib/data';
+import { CATEGORY_META } from '@/lib/data';
 import { getComparableProducts, ScoreBreakdown } from '@/lib/ranking';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -13,10 +13,10 @@ import {
 import { cn } from '@/lib/utils';
 
 export function ProductDetailDrawer() {
-  const { selectedProductId, selectProduct, rankedResults, savedIds, compareIds, toggleSaved, toggleCompare } = useApp();
-
-  const product = ALL_PRODUCTS.find(p => p.id === selectedProductId);
+  const { selectedProductId, selectProduct, rankedResults, savedIds, compareIds, toggleSaved, toggleCompare, savedProducts: savedProductMap } = useApp();
+  // Look up from live rankedResults first, then saved product map
   const ranked = rankedResults.find(r => r.product.id === selectedProductId);
+  const product = ranked?.product ?? (selectedProductId ? savedProductMap[selectedProductId] : undefined);
 
   if (!product) return null;
 

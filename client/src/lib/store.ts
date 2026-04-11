@@ -19,6 +19,7 @@ export interface AppState {
   selectedProductId: string | null;
   compareIds: string[];
   savedIds: string[];
+  savedProducts: Record<string, import('./data').Product>; // id → full product object
   searchHistory: { query: string; category?: Category; timestamp: Date }[];
 
   // Filter UI
@@ -70,6 +71,7 @@ export const INITIAL_STATE: AppState = {
   selectedProductId: null,
   compareIds: [],
   savedIds: [],
+  savedProducts: {},
   searchHistory: [],
   filtersExpanded: false,
   sortBy: 'match',

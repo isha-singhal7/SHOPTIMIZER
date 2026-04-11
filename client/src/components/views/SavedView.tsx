@@ -1,13 +1,12 @@
 import { useApp } from '@/lib/store';
-import { ALL_PRODUCTS } from '@/lib/data';
 import { Button } from '@/components/ui/button';
 import { Bookmark, BookmarkCheck, Star, Truck, GitCompare, Download } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export function SavedView() {
-  const { savedIds, toggleSaved, compareIds, toggleCompare, selectProduct, setView } = useApp();
+  const { savedIds, savedProducts: savedProductMap, toggleSaved, compareIds, toggleCompare, selectProduct, setView } = useApp();
 
-  const savedProducts = savedIds.map(id => ALL_PRODUCTS.find(p => p.id === id)).filter(Boolean) as typeof ALL_PRODUCTS;
+  const savedProducts = savedIds.map(id => savedProductMap[id]).filter(Boolean);
 
   const exportList = () => {
     const text = savedProducts.map(p =>
@@ -64,9 +63,12 @@ export function SavedView() {
                 data-testid={`saved-card-${p.id}`}
               >
                 <div className="flex items-start justify-between mb-3">
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center text-xl flex-shrink-0"
+                  <div className="w-10 h-10 rounded-lg flex items-center justify-center text-xl flex-shrink-0 overflow-hidden"
                     style={{ background: p.image_color + '22' }}>
-                    {p.image_emoji}
+                    {(p as any).thumbnail
+                      ? <img src={(p as any).thumbnail} alt={p.title} className="w-full h-full object-contain" />
+                      : p.image_emoji
+                    }
                   </div>
                   <div className="flex items-center gap-1">
                     <button
