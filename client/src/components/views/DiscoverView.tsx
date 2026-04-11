@@ -1,9 +1,10 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { useApp } from '@/lib/store';
 import { STARTER_QUERIES, CATEGORY_META, Category } from '@/lib/data';
+import { Audience } from '@/lib/ranking';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, SlidersHorizontal, X, ChevronDown, ChevronUp, Sparkles, Clock, ArrowRight, Check, Plus, Ban } from 'lucide-react';
+import { Search, SlidersHorizontal, X, ChevronDown, ChevronUp, Sparkles, Clock, ArrowRight, Check, Ban } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // All stores surfaced in the filter UI
@@ -45,6 +46,7 @@ export function DiscoverView() {
 
   const hasActiveFilters = !!(
     currentFilters.category ||
+    currentFilters.audience ||
     currentFilters.minPrice !== undefined ||
     currentFilters.maxPrice !== undefined ||
     currentFilters.maxShippingDays !== undefined ||
@@ -122,6 +124,10 @@ export function DiscoverView() {
                 value={currentFilters.category}
                 onChange={cat => setFilters({ category: cat })}
               />
+              <AudienceChip
+                value={currentFilters.audience}
+                onChange={aud => setFilters({ audience: aud })}
+              />
               <PriceChip
                 min={currentFilters.minPrice}
                 max={currentFilters.maxPrice}
@@ -181,6 +187,7 @@ export function DiscoverView() {
                   setQuery('');
                   setFilters({
                     category: undefined,
+                    audience: undefined,
                     minPrice: undefined,
                     maxPrice: undefined,
                     maxShippingDays: undefined,
@@ -280,6 +287,35 @@ function CategoryChip({ value, onChange }: { value?: Category; onChange: (c?: Ca
         <SelectItem value="all">All categories</SelectItem>
         {Object.entries(CATEGORY_META).map(([id, meta]) => (
           <SelectItem key={id} value={id}>{meta.icon} {meta.label}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+const AUDIENCE_OPTIONS: { value: Audience; label: string }[] = [
+  { value: 'womens', label: "Women's" },
+  { value: 'mens', label: "Men's" },
+  { value: 'unisex', label: 'Unisex' },
+  { value: 'girls', label: "Girls'" },
+  { value: 'boys', label: "Boys'" },
+  { value: 'baby', label: 'Baby' },
+  { value: 'toddler', label: 'Toddler' },
+  { value: 'kids', label: 'Kids' },
+  { value: 'teen', label: 'Teen' },
+];
+
+function AudienceChip({ value, onChange }: { value?: Audience; onChange: (a?: Audience) => void }) {
+  const label = value ? AUDIENCE_OPTIONS.find(o => o.value === value)?.label ?? 'For...' : 'For...';
+  return (
+    <Select value={value ?? 'all'} onValueChange={v => onChange(v === 'all' ? undefined : v as Audience)}>
+      <SelectTrigger className={cn('h-7 text-xs border-dashed gap-1.5 w-auto min-w-0', value && 'filter-chip-active border-solid')}>
+        <SelectValue>{label}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">For anyone</SelectItem>
+        {AUDIENCE_OPTIONS.map(o => (
+          <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
         ))}
       </SelectContent>
     </Select>

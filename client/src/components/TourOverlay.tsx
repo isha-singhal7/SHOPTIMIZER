@@ -15,47 +15,50 @@ interface TourStep {
   // Where to place the tooltip relative to the highlight box
   placement: 'bottom' | 'top' | 'right' | 'left' | 'center';
   // Optional: switch to this view first
-  requiredView?: 'discover' | 'results';
+  requiredView?: 'discover' | 'results' | 'saved' | 'compare' | 'preferences' | 'about';
 }
 
+// 5-step tour: each step highlights a nav section and explains what it does
 const TOUR_STEPS: TourStep[] = [
   {
     id: 'search',
-    title: 'Describe what you need',
-    body: 'Type in plain English — include your budget, use-case, or any must-have features. The more detail, the better the match.',
+    title: 'Search — describe what you need',
+    body: 'Type in plain English with your budget, use-case, or must-have features. We also add a "For…" filter to narrow by Women\'s, Men\'s, Baby, Kids, and more. The more detail, the better the match.',
     targetSelector: '[data-testid="input-search-query"]',
     placement: 'bottom',
     requiredView: 'discover',
   },
   {
-    id: 'filters',
-    title: 'Narrow with quick filters',
-    body: 'Pick a category, set a price range, or limit delivery speed — right inside the search card. These apply instantly when you search.',
-    targetSelector: '.filter-chips-row',
-    placement: 'bottom',
-    requiredView: 'discover',
-  },
-  {
-    id: 'more-filters',
-    title: 'Advanced filters & store control',
-    body: 'Click "More filters" to set a minimum rating, require specific features, or choose which stores to include or exclude from results.',
-    targetSelector: '[data-testid="button-toggle-filters"]',
-    placement: 'bottom',
-    requiredView: 'discover',
-  },
-  {
     id: 'results',
-    title: 'Browse ranked results',
-    body: 'Every result gets a match score out of 100. Click Details for the full breakdown, or the bookmark to save a product to your shortlist.',
+    title: 'Results — ranked & scored',
+    body: 'Every product gets a match score out of 100 based on relevance, price fit, ratings, and delivery speed. Click Details for the full breakdown, or the bookmark icon to save a product.',
     targetSelector: '[data-testid="nav-results"]',
     placement: 'right',
+    requiredView: 'results',
+  },
+  {
+    id: 'saved',
+    title: 'Saved — your shortlist',
+    body: 'Bookmarked products land here. Select 2–4 of them and hit Compare to get a side-by-side breakdown of price, rating, shipping, and features.',
+    targetSelector: '[data-testid="nav-saved"]',
+    placement: 'right',
+    requiredView: 'saved',
   },
   {
     id: 'compare',
-    title: 'Compare side by side',
-    body: 'Hit the compare icon on up to 4 products, then open the Compare view for a visual score chart and feature matrix.',
+    title: 'Compare — visual score chart',
+    body: 'Add products from the Results view (up to 4) to see a radar chart across 6 score dimensions, donut rings per product, and a full feature matrix — all side by side.',
     targetSelector: '[data-testid="nav-compare"]',
     placement: 'right',
+    requiredView: 'compare',
+  },
+  {
+    id: 'preferences',
+    title: 'Preferences & ranking',
+    body: 'Adjust how scores are calculated — boost price, delivery speed, or review quality to match what matters to you. Use built-in presets like Best Value or Fastest Delivery.',
+    targetSelector: '[data-testid="nav-preferences"]',
+    placement: 'right',
+    requiredView: 'preferences',
   },
 ];
 
@@ -78,16 +81,15 @@ export function TourOverlay({ onDone }: { onDone: () => void }) {
     }
   }, [current.targetSelector]);
 
-  // Switch view + expand filters if needed, then measure
+  // Switch view if needed, then measure
   useEffect(() => {
     if (current.requiredView) {
-      setView(current.requiredView);
+      setView(current.requiredView as any);
     }
-    // Expand filters panel for the more-filters step
     if (current.id === 'more-filters') {
       setFiltersExpanded(false);
     }
-    const timer = setTimeout(measureTarget, 180);
+    const timer = setTimeout(measureTarget, 200);
     window.addEventListener('resize', measureTarget);
     return () => {
       clearTimeout(timer);
@@ -104,9 +106,8 @@ export function TourOverlay({ onDone }: { onDone: () => void }) {
     if (step > 0) setStep(s => s - 1);
   };
 
-  const PAD = 8; // highlight padding around target
+  const PAD = 8;
 
-  // Spotlight rect (with padding)
   const spot = rect ? {
     x: rect.left - PAD,
     y: rect.top - PAD,
@@ -114,11 +115,9 @@ export function TourOverlay({ onDone }: { onDone: () => void }) {
     h: rect.height + PAD * 2,
   } : null;
 
-  // Viewport dimensions for SVG mask
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1600;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
 
-  // Tooltip positioning
   type Pos = { top?: number | string; left?: number | string; right?: number | string; transform?: string };
   const getTooltipPos = (): Pos => {
     if (!spot || current.placement === 'center') {
@@ -134,23 +133,26 @@ export function TourOverlay({ onDone }: { onDone: () => void }) {
         };
       case 'top':
         return {
-          top: spot.y - TOOLTIP_GAP - 160, // approx height
+          top: spot.y - TOOLTIP_GAP - 160,
           left: Math.min(spot.x, vw - TOOLTIP_W - 16),
         };
       case 'right':
         return {
-          top: spot.y + spot.h / 2 - 80,
+          top: Math.max(8, Math.min(spot.y + spot.h / 2 - 90, vh - 240)),
           left: spot.x + spot.w + TOOLTIP_GAP,
         };
       case 'left':
         return {
-          top: spot.y + spot.h / 2 - 80,
+          top: Math.max(8, Math.min(spot.y + spot.h / 2 - 90, vh - 240)),
           right: vw - spot.x + TOOLTIP_GAP,
         };
     }
   };
 
   const tooltipPos = getTooltipPos();
+
+  // Small icon for each step tab
+  const STEP_ICONS = ['🔍', '📋', '🔖', '⚖️', '⚙️'];
 
   return (
     <div className="fixed inset-0 z-[200] pointer-events-none" aria-label="Product tour">
@@ -159,7 +161,6 @@ export function TourOverlay({ onDone }: { onDone: () => void }) {
         className="absolute inset-0 w-full h-full pointer-events-auto"
         style={{ cursor: 'default' }}
         onClick={e => {
-          // Click outside tooltip/spotlight → advance
           if (tooltipRef.current && tooltipRef.current.contains(e.target as Node)) return;
           goNext();
         }}
@@ -180,7 +181,7 @@ export function TourOverlay({ onDone }: { onDone: () => void }) {
         {/* Dark overlay except cutout */}
         <rect
           width="100%" height="100%"
-          fill="hsl(222 25% 5% / 0.78)"
+          fill="hsl(222 25% 5% / 0.75)"
           mask="url(#tour-mask)"
         />
         {/* Spotlight border ring */}
@@ -262,17 +263,22 @@ export function TourOverlay({ onDone }: { onDone: () => void }) {
               </Button>
             </div>
 
-            {/* Dots */}
-            <div className="flex items-center justify-center gap-1 mt-3">
-              {TOUR_STEPS.map((_, i) => (
+            {/* Step dots with icons */}
+            <div className="flex items-center justify-center gap-1.5 mt-3">
+              {TOUR_STEPS.map((s, i) => (
                 <button
                   key={i}
                   onClick={() => setStep(i)}
                   className={cn(
-                    'w-1.5 h-1.5 rounded-full transition-all',
-                    i === step ? 'bg-primary w-3' : 'bg-muted-foreground/30 hover:bg-muted-foreground/60'
+                    'flex items-center justify-center rounded-full transition-all duration-200',
+                    i === step
+                      ? 'w-6 h-6 bg-primary text-[10px] text-primary-foreground font-bold'
+                      : 'w-5 h-5 bg-muted text-[9px] text-muted-foreground hover:bg-muted/80'
                   )}
-                />
+                  title={s.title}
+                >
+                  {STEP_ICONS[i]}
+                </button>
               ))}
             </div>
           </div>

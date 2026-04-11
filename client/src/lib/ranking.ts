@@ -3,9 +3,12 @@
 
 import { Product, Category, ALL_PRODUCTS, SentimentDimension } from './data';
 
+export type Audience = 'womens' | 'mens' | 'unisex' | 'girls' | 'boys' | 'baby' | 'toddler' | 'kids' | 'teen';
+
 export interface SearchFilters {
   query: string;
   category?: Category;
+  audience?: Audience;       // demographic filter
   minPrice?: number;
   maxPrice?: number;
   maxShippingDays?: number;
