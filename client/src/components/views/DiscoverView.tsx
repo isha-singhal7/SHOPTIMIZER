@@ -117,7 +117,7 @@ export function DiscoverView() {
             </div>
 
             {/* Filter chips row */}
-            <div className="border-t border-border px-4 py-2.5 flex items-center gap-2 flex-wrap">
+            <div className="filter-chips-row border-t border-border px-4 py-2.5 flex items-center gap-2 flex-wrap">
               <CategoryChip
                 value={currentFilters.category}
                 onChange={cat => setFilters({ category: cat })}

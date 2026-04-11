@@ -8,9 +8,10 @@ import { CompareView } from './views/CompareView';
 import { PreferencesView } from './views/PreferencesView';
 import { AboutView } from './views/AboutView';
 import { ProductDetailDrawer } from './ProductDetailDrawer';
+import { TourOverlay } from './TourOverlay';
 import {
   Search, Bookmark, LayoutGrid, Sliders, Info, Moon, Sun,
-  GitCompare, Menu, X, Package
+  GitCompare, Menu, X, HelpCircle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -30,6 +31,8 @@ export function AppShell() {
   const { activeView, setView, compareIds, savedIds, clearCompare, selectedProductId } = useApp();
   const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Show tour automatically on first render
+  const [tourOpen, setTourOpen] = useState(true);
 
   const handleNavClick = (id: string) => {
     setView(id as any);
@@ -52,6 +55,7 @@ export function AppShell() {
               theme={theme}
               toggleTheme={toggleTheme}
               onNavClick={handleNavClick}
+              onTour={() => setTourOpen(true)}
             />
           </aside>
         </div>
@@ -68,6 +72,7 @@ export function AppShell() {
           theme={theme}
           toggleTheme={toggleTheme}
           onNavClick={handleNavClick}
+          onTour={() => setTourOpen(true)}
         />
       </aside>
 
@@ -101,11 +106,14 @@ export function AppShell() {
 
       {/* Product Detail Drawer */}
       {selectedProductId && <ProductDetailDrawer />}
+
+      {/* Guided Tour */}
+      {tourOpen && <TourOverlay onDone={() => setTourOpen(false)} />}
     </div>
   );
 }
 
-function SidebarContent({ activeView, compareIds, savedIds, clearCompare, theme, toggleTheme, onNavClick }: {
+function SidebarContent({ activeView, compareIds, savedIds, clearCompare, theme, toggleTheme, onNavClick, onTour }: {
   activeView: string;
   compareIds: string[];
   savedIds: string[];
@@ -113,6 +121,7 @@ function SidebarContent({ activeView, compareIds, savedIds, clearCompare, theme,
   theme: string;
   toggleTheme: () => void;
   onNavClick: (id: string) => void;
+  onTour?: () => void;
 }) {
   return (
     <>
@@ -176,8 +185,19 @@ function SidebarContent({ activeView, compareIds, savedIds, clearCompare, theme,
         </div>
       )}
 
-      {/* Theme toggle */}
-      <div className="px-3 py-3 border-t" style={{ borderColor: 'hsl(222 25% 17%)' }}>
+      {/* Theme toggle + tour */}
+      <div className="px-3 py-3 border-t space-y-0.5" style={{ borderColor: 'hsl(222 25% 17%)' }}>
+        {onTour && (
+          <button
+            onClick={onTour}
+            data-testid="button-tour"
+            className="flex items-center gap-2 px-3 py-2 w-full rounded-md text-[13px] hover:text-white transition-colors"
+            style={{ color: 'hsl(220 9% 52%)' }}
+          >
+            <HelpCircle size={14} />
+            <span>Take a tour</span>
+          </button>
+        )}
         <button
           onClick={toggleTheme}
           data-testid="theme-toggle"
