@@ -33,7 +33,7 @@ const PRESET_LABELS: Record<string, string> = {
 
 export function ResultsView() {
   const {
-    rankedResults, hasSearched, isSearching, currentQuery, sortBy, setSortBy,
+    rankedResults, hasSearched, isSearching, searchError, currentQuery, sortBy, setSortBy,
     currentPreset, setPreset, currentWeights, setWeights, savedIds, compareIds,
     toggleSaved, toggleCompare, selectProduct, setView
   } = useApp();
@@ -51,6 +51,21 @@ export function ResultsView() {
   }, [rankedResults, sortBy]);
 
   if (isSearching) return <SearchingState />;
+
+  if (searchError) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-center px-8">
+        <div className="w-16 h-16 rounded-2xl bg-red-50 dark:bg-red-950 flex items-center justify-center mb-4">
+          <X size={24} className="text-red-500" />
+        </div>
+        <h2 className="text-base font-semibold mb-1">Search failed</h2>
+        <p className="text-sm text-muted-foreground mb-4 max-w-xs">{searchError}</p>
+        <Button variant="outline" onClick={() => setView('discover')} size="sm">
+          Try again
+        </Button>
+      </div>
+    );
+  }
 
   if (!hasSearched) {
     return (
@@ -235,12 +250,15 @@ function ProductCard({ rp, rank, isSaved, inCompare, onSave, onCompare, onOpen }
     >
       <div className="p-4">
         <div className="flex items-start gap-4">
-          {/* Rank + emoji */}
+          {/* Rank + image/emoji */}
           <div className="flex flex-col items-center gap-2 flex-shrink-0">
             <div className="text-[11px] font-semibold text-muted-foreground rank-badge">#{rank}</div>
-            <div className="w-12 h-12 rounded-lg flex items-center justify-center text-2xl flex-shrink-0"
+            <div className="w-12 h-12 rounded-lg flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden"
               style={{ background: product.image_color + '22' }}>
-              {product.image_emoji}
+              {(product as any).thumbnail
+                ? <img src={(product as any).thumbnail} alt={product.title} className="w-full h-full object-contain" />
+                : product.image_emoji
+              }
             </div>
           </div>
 
@@ -364,6 +382,17 @@ function ProductCard({ rp, rank, isSaved, inCompare, onSave, onCompare, onOpen }
           <Button size="sm" variant="outline" className="h-7 text-xs px-3 gap-1" onClick={onOpen} data-testid={`button-details-${product.id}`}>
             Details <ChevronRight size={11} />
           </Button>
+          {(product as any).product_link && (
+            <Button
+              size="sm"
+              variant="default"
+              className="h-7 text-xs px-3"
+              onClick={e => { e.stopPropagation(); window.open((product as any).product_link, '_blank', 'noopener'); }}
+              data-testid={`button-buy-${product.id}`}
+            >
+              Buy
+            </Button>
+          )}
         </div>
       </div>
     </div>

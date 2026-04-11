@@ -41,9 +41,12 @@ export function ProductDetailDrawer() {
       <div className="fixed right-0 top-0 bottom-0 w-[520px] max-w-full bg-background border-l border-border z-50 shadow-2xl flex flex-col view-enter overflow-hidden">
         {/* Header */}
         <div className="flex items-start gap-3 p-5 border-b border-border flex-shrink-0">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl flex-shrink-0"
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden"
             style={{ background: product.image_color + '22' }}>
-            {product.image_emoji}
+            {(product as any).thumbnail
+              ? <img src={(product as any).thumbnail} alt={product.title} className="w-full h-full object-contain" />
+              : product.image_emoji
+            }
           </div>
           <div className="flex-1 min-w-0">
             <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{product.brand}</div>
@@ -61,6 +64,17 @@ export function ProductDetailDrawer() {
             </div>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
+            {(product as any).product_link && (
+              <a
+                href={(product as any).product_link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+                onClick={e => e.stopPropagation()}
+              >
+                Buy
+              </a>
+            )}
             <button
               onClick={() => toggleSaved(product.id)}
               className={cn('p-2 rounded-md transition-colors', isSaved ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:bg-muted')}

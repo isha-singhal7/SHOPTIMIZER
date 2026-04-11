@@ -11,6 +11,7 @@ export interface AppState {
   currentPreset: string;
   hasSearched: boolean;
   isSearching: boolean;
+  searchError: string | null;
   rankedResults: RankedProduct[];
 
   // UI state
@@ -63,6 +64,7 @@ export const INITIAL_STATE: AppState = {
   currentPreset: 'best_overall',
   hasSearched: false,
   isSearching: false,
+  searchError: null,
   rankedResults: [],
   activeView: 'discover',
   selectedProductId: null,

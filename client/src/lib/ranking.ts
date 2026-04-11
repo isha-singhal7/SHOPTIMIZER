@@ -433,6 +433,74 @@ export function rankProducts(
   return scored.map((item, idx) => ({ ...item, rank: idx + 1 }));
 }
 
+// ── RANK EXTERNAL LIST ────────────────────────────────────────────────────────
+// Same pipeline as rankProducts() but operates on a caller-supplied list
+// (used for real Serpapi results instead of the demo catalog).
+export function rankProductsList(
+  products: Product[],
+  filters: SearchFilters,
+  weights: RankingWeights = DEFAULT_WEIGHTS
+): RankedProduct[] {
+  const parsed = parseQuery(filters.query);
+  const effectiveFilters: SearchFilters = { ...filters };
+
+  // Normalize weights
+  const totalWeight = Object.values(weights).reduce((s, v) => s + v, 0);
+  const normW = totalWeight > 0 ? 100 / totalWeight : 1;
+
+  const scored = products.map(product => {
+    const r = scoreRelevance(product, effectiveFilters, parsed);
+    const p = scorePriceFit(product, effectiveFilters);
+    const d = scoreDeliveryFit(product, effectiveFilters);
+    const q = scoreRatingQuality(product, effectiveFilters);
+    const v = scoreReviewVolume(product, effectiveFilters);
+    const s = scoreSentimentMatch(product, effectiveFilters, parsed);
+    const src = scoreSourceDiversity(product);
+    const rec = scoreRecency(product);
+    const penalty = computeDealbreakers(product, effectiveFilters);
+
+    const raw =
+      r * weights.relevance / 100 +
+      p * weights.price_fit / 100 +
+      d * weights.delivery_fit / 100 +
+      q * weights.rating_quality / 100 +
+      v * weights.review_volume / 100 +
+      s * weights.sentiment_match / 100 +
+      src * weights.source_diversity / 100 +
+      rec * weights.recency / 100;
+
+    const weighted = (raw * normW) - penalty;
+    const total = Math.max(0, Math.min(100, Math.round(weighted)));
+
+    const matchLabel: ScoreBreakdown['match_label'] =
+      total >= 80 ? 'Great Match' :
+      total >= 65 ? 'Good Match' :
+      total >= 50 ? 'Fair Match' : 'Weak Match';
+
+    const score: ScoreBreakdown = {
+      total,
+      relevance_score: Math.round(r),
+      price_fit_score: Math.round(p),
+      delivery_fit_score: Math.round(d),
+      rating_quality_score: Math.round(q),
+      review_volume_score: Math.round(v),
+      sentiment_match_score: Math.round(s),
+      source_diversity_score: Math.round(src),
+      recency_score: Math.round(rec),
+      dealbreaker_penalty: penalty,
+      match_label: matchLabel,
+      confidence_badges: getConfidenceBadges(product, effectiveFilters),
+      why_recommended: generateWhyRecommended(product, effectiveFilters, total, parsed),
+      possible_drawbacks: generatePossibleDrawbacks(product, effectiveFilters),
+    };
+
+    return { product, score } as Omit<RankedProduct, 'rank'>;
+  });
+
+  scored.sort((a, b) => b.score.total - a.score.total);
+  return scored.map((item, idx) => ({ ...item, rank: idx + 1 }));
+}
+
 // ── COMPARABLES ────────────────────────────────────────────────────────────────
 
 export function getComparableProducts(product: Product, allRanked: RankedProduct[]): RankedProduct[] {

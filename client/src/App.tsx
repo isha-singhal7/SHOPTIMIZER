@@ -1,12 +1,13 @@
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { Router, Route, Switch } from 'wouter';
 import { useHashLocation } from 'wouter/use-hash-location';
 import { Toaster } from '@/components/ui/toaster';
 import { AppContext, AppState, AppActions, INITIAL_STATE, INITIAL_FILTERS } from '@/lib/store';
-import { SearchFilters, RankingWeights, DEFAULT_WEIGHTS, PRESET_WEIGHTS, rankProducts, RankedProduct } from '@/lib/ranking';
-import { Category } from '@/lib/data';
+import { SearchFilters, RankingWeights, DEFAULT_WEIGHTS, PRESET_WEIGHTS, rankProductsList, RankedProduct } from '@/lib/ranking';
+import { Product, Category } from '@/lib/data';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { AppShell } from '@/components/AppShell';
+import { apiRequest } from '@/lib/queryClient';
 
 export default function App() {
   const [state, setState] = useState<AppState>(INITIAL_STATE);
@@ -34,24 +35,66 @@ export default function App() {
 
   const runSearch = useCallback(() => {
     setState(prev => {
-      const filters = { ...prev.currentFilters, query: prev.currentQuery };
-      setSearching(true);
+      const query = prev.currentQuery.trim();
+      if (!query) return prev;
 
-      // Simulate async search with brief delay for UX
-      setTimeout(() => {
-        const results = rankProducts(filters, prev.currentWeights);
-        const historyEntry = { query: prev.currentQuery, category: filters.category as Category | undefined, timestamp: new Date() };
-        setState(s => ({
-          ...s,
-          isSearching: false,
-          hasSearched: true,
-          rankedResults: results,
-          activeView: 'results',
-          searchHistory: [historyEntry, ...s.searchHistory.filter(h => h.query !== prev.currentQuery)].slice(0, 10),
-        }));
-      }, 600);
+      const filters: SearchFilters = { ...prev.currentFilters, query };
+      const weights = prev.currentWeights;
 
-      return { ...prev, isSearching: true };
+      // Build query params for the API
+      const params = new URLSearchParams({ q: query, num: '20' });
+      if (filters.minPrice !== undefined) params.set('minPrice', String(filters.minPrice));
+      if (filters.maxPrice !== undefined) params.set('maxPrice', String(filters.maxPrice));
+      if (filters.maxShippingDays !== undefined) params.set('maxDays', String(filters.maxShippingDays));
+
+      // Fire the async fetch outside of setState
+      const fetchAndRank = async () => {
+        try {
+          const res = await apiRequest('GET', `/api/search?${params.toString()}`);
+          const data = await res.json();
+
+          if (data.error) throw new Error(data.error);
+
+          // Cast the raw server products to our Product type (they match the shape)
+          const products = (data.products ?? []) as Product[];
+
+          // Run the ranking engine over the real results
+          const ranked: RankedProduct[] = rankProductsList(products, filters, weights);
+
+          const historyEntry = {
+            query,
+            category: filters.category as Category | undefined,
+            timestamp: new Date(),
+          };
+
+          setState(s => ({
+            ...s,
+            isSearching: false,
+            hasSearched: true,
+            searchError: null,
+            rankedResults: ranked,
+            activeView: 'results',
+            searchHistory: [
+              historyEntry,
+              ...s.searchHistory.filter(h => h.query !== query),
+            ].slice(0, 10),
+          }));
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'Search failed. Please try again.';
+          setState(s => ({
+            ...s,
+            isSearching: false,
+            hasSearched: true,
+            searchError: msg,
+            rankedResults: [],
+            activeView: 'results',
+          }));
+        }
+      };
+
+      fetchAndRank();
+
+      return { ...prev, isSearching: true, searchError: null };
     });
   }, []);
 
@@ -67,7 +110,7 @@ export default function App() {
     setState(prev => {
       const has = prev.compareIds.includes(id);
       if (has) return { ...prev, compareIds: prev.compareIds.filter(x => x !== id) };
-      if (prev.compareIds.length >= 4) return prev; // max 4
+      if (prev.compareIds.length >= 4) return prev;
       return { ...prev, compareIds: [...prev.compareIds, id] };
     });
   }, []);
