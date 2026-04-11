@@ -1,17 +1,187 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useApp } from '@/lib/store';
 import { STARTER_QUERIES, CATEGORY_META, Category } from '@/lib/data';
 import { Audience } from '@/lib/ranking';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, SlidersHorizontal, X, ChevronDown, ChevronUp, Sparkles, Clock, ArrowRight, Users } from 'lucide-react';
+import { Search, SlidersHorizontal, X, ChevronDown, ChevronUp, Sparkles, Clock, ArrowRight, Users, Send, Bot, ShoppingBag, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { apiRequest } from '@/lib/queryClient';
 
+// ── TYPES ───────────────────────────────────────────────────────────────────
 
+interface AiSearch {
+  query: string;
+  category?: string | null;
+  minPrice?: number | null;
+  maxPrice?: number | null;
+  audience?: string | null;
+}
+
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  searches?: AiSearch[];
+  suggestions?: string[];
+  isLoading?: boolean;
+}
+
+// ── AUDIENCE OPTIONS ─────────────────────────────────────────────────────────
+
+const AUDIENCE_OPTIONS: { value: Audience; label: string }[] = [
+  { value: 'womens', label: "Women's" },
+  { value: 'mens', label: "Men's" },
+  { value: 'unisex', label: 'Unisex' },
+  { value: 'girls', label: "Girls'" },
+  { value: 'boys', label: "Boys'" },
+  { value: 'baby', label: 'Baby' },
+  { value: 'toddler', label: 'Toddler' },
+  { value: 'kids', label: 'Kids' },
+  { value: 'teen', label: 'Teen' },
+];
+
+// ── CHAT STARTER PROMPTS ────────────────────────────────────────────────────
+
+const CHAT_STARTERS = [
+  { text: 'I want to build a gaming setup', icon: '🎮' },
+  { text: 'My running shoes are worn out, need new ones', icon: '👟' },
+  { text: 'Gift ideas for my dad who loves cooking', icon: '🎁' },
+  { text: 'I need wireless earbuds under $100', icon: '🎧' },
+  { text: 'Looking for a comfortable home office chair', icon: '🪑' },
+  { text: 'Best skincare routine for dry skin', icon: '✨' },
+];
+
+// ── MAIN COMPONENT ───────────────────────────────────────────────────────────
 
 export function DiscoverView() {
-  const { currentQuery, setQuery, currentFilters, setFilters, runSearch, isSearching, searchHistory, filtersExpanded, setFiltersExpanded } = useApp();
+  const {
+    currentQuery, setQuery, currentFilters, setFilters, runSearch,
+    isSearching, searchHistory, filtersExpanded, setFiltersExpanded,
+  } = useApp();
+
+  // Chat state
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [isChatLoading, setIsChatLoading] = useState(false);
+  const [chatHistory, setChatHistory] = useState<{ role: string; content: string }[]>([]);
+  const [hasChatted, setHasChatted] = useState(false);
+
+  // Legacy search state (for direct search fallback)
   const [inputValue, setInputValue] = useState(currentQuery);
+  const [showDirectSearch, setShowDirectSearch] = useState(false);
+
+  const chatEndRef = useRef<HTMLDivElement>(null);
+  const chatInputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (chatEndRef.current) {
+      chatEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [chatMessages]);
+
+  // ── CHAT SEND ─────────────────────────────────────────────────────────────
+
+  const sendChatMessage = async (text?: string) => {
+    const content = (text ?? chatInput).trim();
+    if (!content || isChatLoading) return;
+
+    const userMsg: ChatMessage = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      content,
+    };
+    const loadingMsg: ChatMessage = {
+      id: `a-${Date.now()}`,
+      role: 'assistant',
+      content: '',
+      isLoading: true,
+    };
+
+    setChatMessages(prev => [...prev, userMsg, loadingMsg]);
+    setChatInput('');
+    setIsChatLoading(true);
+    setHasChatted(true);
+
+    // Build conversation history for the API
+    const newHistory = [
+      ...chatHistory,
+      { role: 'user', content },
+    ];
+
+    try {
+      const res = await apiRequest('POST', '/api/ai-chat', {
+        messages: newHistory,
+      });
+      const data = await res.json() as {
+        reply: string;
+        searches: AiSearch[];
+        suggestions?: string[];
+        error?: string;
+      };
+
+      if (data.error) throw new Error(data.error);
+
+      const assistantMsg: ChatMessage = {
+        id: `a-${Date.now()}-done`,
+        role: 'assistant',
+        content: data.reply,
+        searches: data.searches ?? [],
+        suggestions: data.suggestions ?? [],
+      };
+
+      // Replace the loading bubble with the real reply
+      setChatMessages(prev => [...prev.slice(0, -1), assistantMsg]);
+
+      // Update conversation history
+      setChatHistory([
+        ...newHistory,
+        { role: 'assistant', content: data.reply },
+      ]);
+
+      // Auto-trigger searches for the first identified product query
+      if (data.searches && data.searches.length > 0) {
+        const first = data.searches[0];
+        triggerSearch(first);
+      }
+
+    } catch (err) {
+      const errorMsg: ChatMessage = {
+        id: `a-${Date.now()}-err`,
+        role: 'assistant',
+        content: 'Sorry, I had trouble understanding that. Could you rephrase what you\'re looking for?',
+        searches: [],
+      };
+      setChatMessages(prev => [...prev.slice(0, -1), errorMsg]);
+    } finally {
+      setIsChatLoading(false);
+    }
+  };
+
+  // Trigger a Serpapi search from an AI-extracted search object
+  const triggerSearch = (search: AiSearch) => {
+    setQuery(search.query);
+    if (search.category) setFilters({ category: search.category as Category });
+    if (search.minPrice != null) setFilters({ minPrice: search.minPrice });
+    if (search.maxPrice != null) setFilters({ maxPrice: search.maxPrice });
+    if (search.audience) setFilters({ audience: search.audience as Audience });
+    setTimeout(runSearch, 50);
+  };
+
+  const handleChatKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendChatMessage();
+    }
+  };
+
+  const clearChat = () => {
+    setChatMessages([]);
+    setChatHistory([]);
+    setHasChatted(false);
+  };
+
+  // ── DIRECT SEARCH (legacy) ────────────────────────────────────────────────
 
   const handleSearch = () => {
     if (!inputValue.trim()) return;
@@ -50,65 +220,72 @@ export function DiscoverView() {
   return (
     <div className="min-h-full flex flex-col">
 
-      {/* ── How-to strip ─────────────────────────────────────────────────── */}
-      <div className="px-8 pt-7 pb-2">
+      {/* ── Header ─────────────────────────────────────────────────────────── */}
+      <div className="px-8 pt-7 pb-4">
         <div className="max-w-2xl">
-          <div className="flex items-stretch gap-0 rounded-xl border border-border bg-card overflow-hidden">
-            {[
-              { num: '1', title: 'Describe what you need', detail: 'Type in plain language — include budget, use case, or any must-haves.' },
-              { num: '2', title: 'Set filters (optional)', detail: 'Narrow by price, delivery speed, store, or minimum rating.' },
-              { num: '3', title: 'Browse & save results', detail: 'Click Details for the full breakdown, Save to shortlist, or Compare side-by-side.' },
-            ].map((step, i, arr) => (
-              <div
-                key={step.num}
-                className={cn(
-                  'flex-1 px-4 py-3',
-                  i < arr.length - 1 && 'border-r border-border'
-                )}
+          <div className="flex items-center gap-2 mb-1.5">
+            <Bot size={15} className="text-primary" />
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-widest">AI Shopping Assistant</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-xl font-semibold text-foreground mb-0.5">Tell me what you're looking for</h1>
+              <p className="text-sm text-muted-foreground">
+                Describe it in plain language — I'll find the right products for you.
+              </p>
+            </div>
+            {hasChatted && (
+              <button
+                onClick={clearChat}
+                className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors ml-4 flex-shrink-0"
               >
-                <div className="flex items-center gap-1.5 mb-1">
-                  <span className="w-4 h-4 rounded-full bg-primary/15 text-primary text-[10px] font-bold flex items-center justify-center flex-shrink-0">{step.num}</span>
-                  <span className="text-xs font-semibold text-foreground">{step.title}</span>
-                </div>
-                <p className="text-[11px] text-muted-foreground leading-snug">{step.detail}</p>
-              </div>
+                <RotateCcw size={12} />
+                New chat
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Chat thread ────────────────────────────────────────────────────── */}
+      {hasChatted && (
+        <div className="px-8 pb-2 flex-1">
+          <div className="max-w-2xl space-y-4">
+            {chatMessages.map(msg => (
+              <ChatBubble
+                key={msg.id}
+                msg={msg}
+                onSearchChipClick={triggerSearch}
+                onSuggestionClick={s => sendChatMessage(s)}
+              />
             ))}
+            <div ref={chatEndRef} />
           </div>
         </div>
-      </div>
+      )}
 
-      {/* ── Header ───────────────────────────────────────────────────────── */}
-      <div className="px-8 pt-6 pb-5">
-        <div className="max-w-2xl">
-          <div className="flex items-center gap-2 mb-2">
-            <Sparkles size={16} className="text-primary" />
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-widest">AI-Powered Product Discovery</span>
-          </div>
-          <h1 className="text-xl font-semibold text-foreground mb-0.5">What are you looking for?</h1>
-          <p className="text-sm text-muted-foreground">
-            Describe what you need — we'll rank real listings by reviews, ratings, and value.
-          </p>
-        </div>
-      </div>
-
-      {/* ── Search area ──────────────────────────────────────────────────── */}
-      <div className="px-8 pb-6">
+      {/* ── Chat input box ─────────────────────────────────────────────────── */}
+      <div className="px-8 pb-4">
         <div className="max-w-2xl">
           <div
-            className="relative search-input rounded-xl border-2 border-border bg-card transition-all duration-200 focus-within:border-primary/50"
+            className="relative rounded-xl border-2 border-border bg-card transition-all duration-200 focus-within:border-primary/50"
             style={{ boxShadow: '0 2px 8px hsl(var(--foreground) / 0.04)' }}
           >
             <div className="flex items-start gap-3 p-4">
-              <Search size={16} className="text-muted-foreground mt-1 flex-shrink-0" />
+              <Bot size={16} className="text-primary mt-1 flex-shrink-0" />
               <div className="flex-1 min-w-0">
                 <textarea
-                  value={inputValue}
-                  onChange={e => setInputValue(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="e.g. noise-cancelling headphones under $200 for long flights..."
+                  ref={chatInputRef}
+                  value={chatInput}
+                  onChange={e => setChatInput(e.target.value)}
+                  onKeyDown={handleChatKeyDown}
+                  placeholder={hasChatted
+                    ? "Ask a follow-up or refine your search..."
+                    : "e.g. 'I need a gaming setup' or 'my running shoes are worn out'..."
+                  }
                   className="w-full resize-none bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60 outline-none min-h-[48px] leading-relaxed"
                   rows={2}
-                  data-testid="input-search-query"
+                  data-testid="input-chat"
                 />
                 {/* Audience pills — inline under textarea */}
                 <div className="flex items-center gap-1.5 flex-wrap mt-2 pb-0.5">
@@ -150,20 +327,36 @@ export function DiscoverView() {
                 value={currentFilters.maxShippingDays}
                 onChange={days => setFilters({ maxShippingDays: days })}
               />
-              <button
-                onClick={() => setFiltersExpanded(!filtersExpanded)}
-                className={cn(
-                  'flex items-center gap-1 text-xs transition-colors ml-auto',
-                  filtersExpanded || hasActiveFilters
-                    ? 'text-primary font-medium'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-                data-testid="button-toggle-filters"
-              >
-                <SlidersHorizontal size={12} />
-                More filters
-                {filtersExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-              </button>
+              <div className="ml-auto flex items-center gap-2">
+                <button
+                  onClick={() => setFiltersExpanded(!filtersExpanded)}
+                  className={cn(
+                    'flex items-center gap-1 text-xs transition-colors',
+                    filtersExpanded || hasActiveFilters
+                      ? 'text-primary font-medium'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                  data-testid="button-toggle-filters"
+                >
+                  <SlidersHorizontal size={12} />
+                  More
+                  {filtersExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                </button>
+                <Button
+                  onClick={() => sendChatMessage()}
+                  disabled={!chatInput.trim() || isChatLoading}
+                  size="sm"
+                  className="h-7 px-3 gap-1.5"
+                  data-testid="button-chat-send"
+                >
+                  {isChatLoading ? (
+                    <span className="w-3 h-3 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                  ) : (
+                    <Send size={12} />
+                  )}
+                  {isChatLoading ? 'Thinking...' : 'Ask AI'}
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -174,29 +367,19 @@ export function DiscoverView() {
             </div>
           )}
 
-          <div className="flex items-center gap-3 mt-4">
-            <Button
-              onClick={handleSearch}
-              disabled={!inputValue.trim() || isSearching}
-              className="px-6"
-              data-testid="button-search"
+          {/* Direct search option */}
+          <div className="mt-3 flex items-center gap-3">
+            <button
+              onClick={() => setShowDirectSearch(v => !v)}
+              className="text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1"
             >
-              {isSearching ? (
-                <span className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full border-2 border-white border-t-transparent animate-spin" />
-                  Analyzing...
-                </span>
-              ) : (
-                <span className="flex items-center gap-2">
-                  <Search size={14} />
-                  Find matches
-                </span>
-              )}
-            </Button>
-            {(inputValue || hasActiveFilters) && (
+              <Search size={11} />
+              {showDirectSearch ? 'Hide direct search' : 'Or search directly'}
+            </button>
+            {(chatInput || hasActiveFilters) && (
               <button
                 onClick={() => {
-                  setInputValue('');
+                  setChatInput('');
                   setQuery('');
                   setFilters({
                     category: undefined,
@@ -208,37 +391,97 @@ export function DiscoverView() {
                 }}
                 className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
               >
-                <X size={12} /> Clear all
+                <X size={11} /> Clear filters
               </button>
             )}
           </div>
+
+          {/* Collapsible direct search */}
+          {showDirectSearch && (
+            <div className="mt-3 rounded-xl border border-border bg-card p-4 view-enter">
+              <p className="text-xs text-muted-foreground mb-3">Search directly without AI</p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={inputValue}
+                  onChange={e => setInputValue(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="e.g. noise-cancelling headphones under $200..."
+                  className="flex-1 text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-1 focus:ring-primary"
+                  data-testid="input-search-query"
+                />
+                <Button
+                  onClick={handleSearch}
+                  disabled={!inputValue.trim() || isSearching}
+                  size="sm"
+                  variant="outline"
+                  data-testid="button-search"
+                >
+                  {isSearching ? (
+                    <span className="w-3 h-3 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                  ) : (
+                    <Search size={14} />
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* ── Starter prompts ──────────────────────────────────────────────── */}
-      <div className="px-8 pb-6">
-        <div className="max-w-2xl">
-          <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wider">Try a sample query</p>
-          <div className="space-y-2">
-            {STARTER_QUERIES.map(({ query, category }) => (
-              <button
-                key={query}
-                onClick={() => handleStarterQuery(query, category)}
-                className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-lg border border-border bg-card hover:bg-muted/50 hover:border-primary/30 transition-all duration-150 group"
-                data-testid={`button-starter-${category}`}
-              >
-                <span className="text-lg">{CATEGORY_META[category].icon}</span>
-                <span className="text-sm text-foreground flex-1">{query}</span>
-                <ArrowRight size={14} className="text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0" />
-              </button>
-            ))}
+      {/* ── Starter prompts (only shown before first chat) ────────────────── */}
+      {!hasChatted && (
+        <div className="px-8 pb-5">
+          <div className="max-w-2xl">
+            <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wider">Try asking</p>
+            <div className="grid grid-cols-2 gap-2">
+              {CHAT_STARTERS.map(({ text, icon }) => (
+                <button
+                  key={text}
+                  onClick={() => sendChatMessage(text)}
+                  className="flex items-center gap-2.5 text-left px-3 py-2.5 rounded-lg border border-border bg-card hover:bg-muted/50 hover:border-primary/30 transition-all duration-150 group"
+                  data-testid={`button-chat-starter`}
+                >
+                  <span className="text-base flex-shrink-0">{icon}</span>
+                  <span className="text-xs text-foreground flex-1 leading-snug">{text}</span>
+                  <ArrowRight size={12} className="text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0" />
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* ── Search history ───────────────────────────────────────────────── */}
-      {searchHistory.length > 0 && (
-        <div className="px-8 pb-6">
+      {/* ── Sample queries (only shown before first chat) ─────────────────── */}
+      {!hasChatted && (
+        <div className="px-8 pb-5">
+          <div className="max-w-2xl">
+            <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wider">Browse by category</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {Object.entries(CATEGORY_META).map(([id, meta]) => (
+                <button
+                  key={id}
+                  onClick={() => {
+                    setFilters({ category: id as Category });
+                    setInputValue(meta.description);
+                    setQuery(meta.description);
+                    setTimeout(runSearch, 50);
+                  }}
+                  className="flex items-center gap-2.5 px-4 py-3 rounded-lg border border-border bg-card hover:bg-muted/50 hover:border-primary/30 transition-all duration-150 text-left"
+                  data-testid={`button-category-${id}`}
+                >
+                  <span className="text-base">{meta.icon}</span>
+                  <span className="text-sm font-medium text-foreground">{meta.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Search history ────────────────────────────────────────────────── */}
+      {!hasChatted && searchHistory.length > 0 && (
+        <div className="px-8 pb-8">
           <div className="max-w-2xl">
             <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wider flex items-center gap-1.5">
               <Clock size={11} /> Recent searches
@@ -257,36 +500,111 @@ export function DiscoverView() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
 
-      {/* ── Category browse ──────────────────────────────────────────────── */}
-      <div className="px-8 pb-10">
-        <div className="max-w-2xl">
-          <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wider">Browse by category</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {Object.entries(CATEGORY_META).map(([id, meta]) => (
-              <button
-                key={id}
-                onClick={() => {
-                  setFilters({ category: id as Category });
-                  setInputValue(meta.description);
-                  setQuery(meta.description);
-                  setTimeout(runSearch, 50);
-                }}
-                className="flex items-center gap-2.5 px-4 py-3 rounded-lg border border-border bg-card hover:bg-muted/50 hover:border-primary/30 transition-all duration-150 text-left"
-                data-testid={`button-category-${id}`}
-              >
-                <span className="text-base">{meta.icon}</span>
-                <span className="text-sm font-medium text-foreground">{meta.label}</span>
-              </button>
-            ))}
-          </div>
+// ── CHAT BUBBLE ──────────────────────────────────────────────────────────────
+
+function ChatBubble({
+  msg,
+  onSearchChipClick,
+  onSuggestionClick,
+}: {
+  msg: ChatMessage;
+  onSearchChipClick: (s: AiSearch) => void;
+  onSuggestionClick: (s: string) => void;
+}) {
+  if (msg.role === 'user') {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[80%] bg-primary text-primary-foreground rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm leading-relaxed">
+          {msg.content}
         </div>
+      </div>
+    );
+  }
+
+  // Assistant bubble
+  return (
+    <div className="flex gap-2.5">
+      <div className="w-7 h-7 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+        <Bot size={13} className="text-primary" />
+      </div>
+      <div className="flex-1 min-w-0">
+        {/* Loading indicator */}
+        {msg.isLoading ? (
+          <div className="bg-card border border-border rounded-2xl rounded-tl-sm px-4 py-3 inline-block">
+            <div className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary/60 animate-bounce" style={{ animationDelay: '0ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-primary/60 animate-bounce" style={{ animationDelay: '150ms' }} />
+              <span className="w-1.5 h-1.5 rounded-full bg-primary/60 animate-bounce" style={{ animationDelay: '300ms' }} />
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Reply text */}
+            {msg.content && (
+              <div className="bg-card border border-border rounded-2xl rounded-tl-sm px-4 py-2.5 text-sm leading-relaxed text-foreground mb-2.5">
+                {msg.content}
+              </div>
+            )}
+
+            {/* Search chips */}
+            {msg.searches && msg.searches.length > 0 && (
+              <div className="mb-2.5">
+                <p className="text-[11px] text-muted-foreground mb-1.5 ml-1">
+                  Searching for {msg.searches.length === 1 ? 'this' : `${msg.searches.length} products`}:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {msg.searches.map((s, i) => (
+                    <button
+                      key={i}
+                      onClick={() => onSearchChipClick(s)}
+                      className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary font-medium transition-all duration-150 group"
+                      title={[
+                        s.category && `Category: ${s.category}`,
+                        s.minPrice && `Min: $${s.minPrice}`,
+                        s.maxPrice && `Max: $${s.maxPrice}`,
+                        s.audience && `For: ${s.audience}`,
+                      ].filter(Boolean).join(' · ') || undefined}
+                    >
+                      <ShoppingBag size={10} />
+                      {s.query}
+                      <ArrowRight size={10} className="opacity-60 group-hover:opacity-100 transition-opacity" />
+                    </button>
+                  ))}
+                </div>
+                {msg.searches.length > 1 && (
+                  <p className="text-[10px] text-muted-foreground mt-1 ml-1">
+                    Click any chip to search that product
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Follow-up suggestions */}
+            {msg.suggestions && msg.suggestions.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {msg.suggestions.map((s, i) => (
+                  <button
+                    key={i}
+                    onClick={() => onSuggestionClick(s)}
+                    className="text-[11px] px-2.5 py-1 rounded-full border border-border bg-muted hover:bg-muted/80 text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
     </div>
   );
 }
 
-// ── FILTER CHIPS ────────────────────────────────────────────────────────────
+// ── FILTER CHIPS ─────────────────────────────────────────────────────────────
 
 function CategoryChip({ value, onChange }: { value?: Category; onChange: (c?: Category) => void }) {
   return (
@@ -303,19 +621,6 @@ function CategoryChip({ value, onChange }: { value?: Category; onChange: (c?: Ca
     </Select>
   );
 }
-
-const AUDIENCE_OPTIONS: { value: Audience; label: string }[] = [
-  { value: 'womens', label: "Women's" },
-  { value: 'mens', label: "Men's" },
-  { value: 'unisex', label: 'Unisex' },
-  { value: 'girls', label: "Girls'" },
-  { value: 'boys', label: "Boys'" },
-  { value: 'baby', label: 'Baby' },
-  { value: 'toddler', label: 'Toddler' },
-  { value: 'kids', label: 'Kids' },
-  { value: 'teen', label: 'Teen' },
-];
-
 
 function PriceChip({ min, max, onChange }: { min?: number; max?: number; onChange: (min?: number, max?: number) => void }) {
   const [open, setOpen] = useState(false);
@@ -387,7 +692,7 @@ function DeliveryChip({ value, onChange }: { value?: number; onChange: (days?: n
   );
 }
 
-// ── ADVANCED FILTERS ────────────────────────────────────────────────────────
+// ── ADVANCED FILTERS ─────────────────────────────────────────────────────────
 
 function AdvancedFilters() {
   const { currentFilters, setFilters } = useApp();
