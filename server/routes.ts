@@ -245,9 +245,23 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
 
-  // GET /api/search?q=...&category=...&minPrice=...&maxPrice=...&maxDays=...&num=20
+// Map friendly store names → domain fragments used for source filtering
+const STORE_DOMAIN_MAP: Record<string, string> = {
+  "Amazon": "amazon.com",
+  "Walmart": "walmart.com",
+  "Target": "target.com",
+  "Best Buy": "bestbuy.com",
+  "Costco": "costco.com",
+  "eBay": "ebay.com",
+  "Etsy": "etsy.com",
+  "Wayfair": "wayfair.com",
+  "Home Depot": "homedepot.com",
+  "Chewy": "chewy.com",
+};
+
+  // GET /api/search?q=...&category=...&minPrice=...&maxPrice=...&maxDays=...&includeSites=...&excludeSites=...&num=20
   app.get("/api/search", async (req, res) => {
-    const { q, category, minPrice, maxPrice, maxDays, num = "20" } = req.query as Record<string, string>;
+    const { q, category, minPrice, maxPrice, maxDays, includeSites, excludeSites, num = "20" } = req.query as Record<string, string>;
 
     if (!q || q.trim().length === 0) {
       return res.status(400).json({ error: "Query parameter 'q' is required" });
@@ -258,10 +272,23 @@ export async function registerRoutes(
     }
 
     try {
+      // Build site modifiers for the query string
+      let searchQuery = q.trim();
+      if (includeSites) {
+        const domains = includeSites.split(",").map(s => STORE_DOMAIN_MAP[s.trim()] ?? s.trim().toLowerCase()).filter(Boolean);
+        if (domains.length > 0) {
+          searchQuery += " (" + domains.map(d => `site:${d}`).join(" OR ") + ")";
+        }
+      }
+      if (excludeSites) {
+        const domains = excludeSites.split(",").map(s => STORE_DOMAIN_MAP[s.trim()] ?? s.trim().toLowerCase()).filter(Boolean);
+        for (const d of domains) searchQuery += ` -site:${d}`;
+      }
+
       // Build Serpapi URL
       const params = new URLSearchParams({
         engine: "google_shopping",
-        q: q.trim(),
+        q: searchQuery,
         api_key: SERPAPI_KEY,
         num: Math.min(parseInt(num, 10) || 20, 40).toString(),
         hl: "en",
@@ -288,10 +315,19 @@ export async function registerRoutes(
 
       let results = (data.shopping_results ?? []);
 
-      // Client-side-like filters we can apply server-side
+      // Client-side filters
       if (maxDays) {
         const days = parseInt(maxDays, 10);
         results = results.filter(r => parseShippingDays(r.delivery) <= days);
+      }
+      // Post-filter by store name if includeSites was specified (belt + suspenders)
+      if (includeSites) {
+        const allowed = includeSites.split(",").map(s => s.trim().toLowerCase());
+        results = results.filter(r => allowed.some(a => r.source.toLowerCase().includes(a)));
+      }
+      if (excludeSites) {
+        const blocked = excludeSites.split(",").map(s => s.trim().toLowerCase());
+        results = results.filter(r => !blocked.some(b => r.source.toLowerCase().includes(b)));
       }
 
       const products = results.map(item => transformItem(item, q));

@@ -1,7 +1,19 @@
 // Product Matchmaker — Seeded Demo Data
 // Rich realistic catalog with 5 categories, 25+ products
 
-export type Category = 'wireless-headphones' | 'running-shoes' | 'office-chairs' | 'robot-vacuums' | 'skincare-moisturizers';
+export type Category =
+  | 'electronics'
+  | 'home-appliances'
+  | 'kitchen-cooking'
+  | 'fitness-sports'
+  | 'clothing-footwear'
+  | 'beauty-personal-care'
+  | 'home-office-furniture'
+  | 'outdoor-garden'
+  | 'toys-gaming'
+  | 'pet-supplies'
+  | 'health-wellness'
+  | 'tools-automotive';
 
 export type SentimentDimension =
   | 'comfort' | 'sound_quality' | 'battery' | 'durability' | 'value'
@@ -61,7 +73,7 @@ const headphones: Product[] = [
     id: 'hp-001',
     title: 'SoundCore Pro X1 ANC',
     brand: 'SoundCore',
-    category: 'wireless-headphones',
+    category: 'electronics',
     price: 349,
     original_price: 399,
     shipping_days: 2,
@@ -106,7 +118,7 @@ const headphones: Product[] = [
     id: 'hp-002',
     title: 'AudioTech Q900 Studio',
     brand: 'AudioTech',
-    category: 'wireless-headphones',
+    category: 'electronics',
     price: 279,
     shipping_days: 1,
     retailers: ['Amazon', 'AudioTech Direct'],
@@ -149,7 +161,7 @@ const headphones: Product[] = [
     id: 'hp-003',
     title: 'NovaBuds Max',
     brand: 'NovaTech',
-    category: 'wireless-headphones',
+    category: 'electronics',
     price: 189,
     original_price: 229,
     shipping_days: 3,
@@ -193,7 +205,7 @@ const headphones: Product[] = [
     id: 'hp-004',
     title: 'Aether H7 Pro Wireless',
     brand: 'Aether Audio',
-    category: 'wireless-headphones',
+    category: 'electronics',
     price: 449,
     shipping_days: 5,
     retailers: ['Aether Direct', 'B&H', 'Adorama'],
@@ -235,7 +247,7 @@ const headphones: Product[] = [
     id: 'hp-005',
     title: 'WorkBuds Office Series',
     brand: 'WorkBuds',
-    category: 'wireless-headphones',
+    category: 'electronics',
     price: 159,
     shipping_days: 2,
     retailers: ['Amazon', 'Office Depot', 'Staples'],
@@ -281,7 +293,7 @@ const runningShoes: Product[] = [
     id: 'rs-001',
     title: 'FlowRun Elite 4',
     brand: 'FlowRun',
-    category: 'running-shoes',
+    category: 'fitness-sports',
     price: 159,
     original_price: 175,
     shipping_days: 2,
@@ -326,7 +338,7 @@ const runningShoes: Product[] = [
     id: 'rs-002',
     title: 'StrideMaster Daily+ V2',
     brand: 'StrideMaster',
-    category: 'running-shoes',
+    category: 'fitness-sports',
     price: 129,
     shipping_days: 3,
     retailers: ['Amazon', 'Zappos', 'StrideMaster.com', 'Dick\'s Sporting Goods'],
@@ -368,7 +380,7 @@ const runningShoes: Product[] = [
     id: 'rs-003',
     title: 'TrailBlazer X Ultra',
     brand: 'TrailBlazer',
-    category: 'running-shoes',
+    category: 'fitness-sports',
     price: 149,
     shipping_days: 4,
     retailers: ['REI', 'TrailBlazer.com', 'Amazon'],
@@ -409,7 +421,7 @@ const runningShoes: Product[] = [
     id: 'rs-004',
     title: 'ZeroG Minimal 3',
     brand: 'ZeroG',
-    category: 'running-shoes',
+    category: 'fitness-sports',
     price: 89,
     shipping_days: 3,
     retailers: ['Amazon', 'ZeroG Direct'],
@@ -454,7 +466,7 @@ const officeChairs: Product[] = [
     id: 'oc-001',
     title: 'ErgoSeat Pro Mesh V3',
     brand: 'ErgoSeat',
-    category: 'office-chairs',
+    category: 'home-office-furniture',
     price: 549,
     original_price: 649,
     shipping_days: 5,
@@ -499,7 +511,7 @@ const officeChairs: Product[] = [
     id: 'oc-002',
     title: 'ComfortPlus Executive 500',
     brand: 'ComfortPlus',
-    category: 'office-chairs',
+    category: 'home-office-furniture',
     price: 329,
     shipping_days: 3,
     retailers: ['Amazon', 'Staples', 'Office Depot'],
@@ -540,7 +552,7 @@ const officeChairs: Product[] = [
     id: 'oc-003',
     title: 'BackSaver Lumbar Pro',
     brand: 'BackSaver',
-    category: 'office-chairs',
+    category: 'home-office-furniture',
     price: 799,
     shipping_days: 7,
     retailers: ['BackSaver Direct', 'Amazon Business'],
@@ -582,7 +594,7 @@ const officeChairs: Product[] = [
     id: 'oc-004',
     title: 'TaskPro Mesh Lite',
     brand: 'TaskPro',
-    category: 'office-chairs',
+    category: 'home-office-furniture',
     price: 189,
     shipping_days: 2,
     retailers: ['Amazon', 'Walmart', 'Target'],
@@ -629,7 +641,7 @@ const robotVacuums: Product[] = [
     id: 'rv-001',
     title: 'CleanBot Omega S20 Pro',
     brand: 'CleanBot',
-    category: 'robot-vacuums',
+    category: 'home-appliances',
     price: 649,
     original_price: 799,
     shipping_days: 2,
@@ -674,7 +686,7 @@ const robotVacuums: Product[] = [
     id: 'rv-002',
     title: 'SwiftClean Budget X3',
     brand: 'SwiftClean',
-    category: 'robot-vacuums',
+    category: 'home-appliances',
     price: 179,
     shipping_days: 2,
     retailers: ['Amazon', 'Walmart', 'Target'],
@@ -716,7 +728,7 @@ const robotVacuums: Product[] = [
     id: 'rv-003',
     title: 'PetPro Turbo Max',
     brand: 'PetPro',
-    category: 'robot-vacuums',
+    category: 'home-appliances',
     price: 449,
     shipping_days: 3,
     retailers: ['Amazon', 'Chewy', 'PetPro Direct'],
@@ -763,7 +775,7 @@ const moisturizers: Product[] = [
     id: 'sk-001',
     title: 'HydraCore Daily Barrier Cream',
     brand: 'HydraCore',
-    category: 'skincare-moisturizers',
+    category: 'beauty-personal-care',
     price: 42,
     original_price: 52,
     shipping_days: 2,
@@ -808,7 +820,7 @@ const moisturizers: Product[] = [
     id: 'sk-002',
     title: 'LuxGlow Night Repair Serum-Cream',
     brand: 'LuxGlow',
-    category: 'skincare-moisturizers',
+    category: 'beauty-personal-care',
     price: 89,
     shipping_days: 3,
     retailers: ['Sephora', 'Ulta', 'Nordstrom', 'LuxGlow.com'],
@@ -850,7 +862,7 @@ const moisturizers: Product[] = [
     id: 'sk-003',
     title: 'AquaGel Ultra Hydro Booster',
     brand: 'AquaGel',
-    category: 'skincare-moisturizers',
+    category: 'beauty-personal-care',
     price: 28,
     shipping_days: 2,
     retailers: ['Target', 'Walmart', 'Amazon', 'CVS'],
@@ -892,7 +904,7 @@ const moisturizers: Product[] = [
     id: 'sk-004',
     title: 'DermRepair Intensive Barrier Ointment',
     brand: 'DermRepair',
-    category: 'skincare-moisturizers',
+    category: 'beauty-personal-care',
     price: 34,
     shipping_days: 2,
     retailers: ['Amazon', 'Walgreens', 'CVS', 'Target'],
@@ -943,42 +955,84 @@ export const ALL_PRODUCTS: Product[] = [
 ];
 
 export const CATEGORY_META: Record<Category, { label: string; icon: string; description: string; sentimentDimensions: SentimentDimension[] }> = {
-  'wireless-headphones': {
-    label: 'Wireless Headphones',
-    icon: '🎧',
-    description: 'Over-ear and on-ear wireless headphones for music, calls, and work',
-    sentimentDimensions: ['comfort', 'sound_quality', 'battery', 'noise_cancellation', 'call_quality', 'value'],
+  'electronics': {
+    label: 'Electronics',
+    icon: '📱',
+    description: 'Phones, headphones, laptops, speakers, and consumer tech',
+    sentimentDimensions: ['sound_quality', 'battery', 'build_quality', 'value', 'durability'],
   },
-  'running-shoes': {
-    label: 'Running Shoes',
-    icon: '👟',
-    description: 'Road and trail running shoes for training and racing',
-    sentimentDimensions: ['comfort', 'fit', 'cushioning', 'traction', 'durability', 'value'],
+  'home-appliances': {
+    label: 'Home Appliances',
+    icon: '🏠',
+    description: 'Vacuums, air purifiers, washing machines, and smart home devices',
+    sentimentDimensions: ['suction_power', 'noise_level', 'durability', 'app_experience', 'value'],
   },
-  'office-chairs': {
-    label: 'Office Chairs',
+  'kitchen-cooking': {
+    label: 'Kitchen & Cooking',
+    icon: '🍳',
+    description: 'Cookware, blenders, coffee makers, and kitchen gadgets',
+    sentimentDimensions: ['build_quality', 'durability', 'effectiveness', 'value', 'customer_service'],
+  },
+  'fitness-sports': {
+    label: 'Fitness & Sports',
+    icon: '🏋️',
+    description: 'Exercise equipment, running shoes, activewear, and sports gear',
+    sentimentDimensions: ['comfort', 'durability', 'fit', 'cushioning', 'value'],
+  },
+  'clothing-footwear': {
+    label: 'Clothing & Footwear',
+    icon: '👕',
+    description: 'Everyday wear, shoes, jackets, and accessories',
+    sentimentDimensions: ['comfort', 'fit', 'durability', 'value', 'customer_service'],
+  },
+  'beauty-personal-care': {
+    label: 'Beauty & Personal Care',
+    icon: '💄',
+    description: 'Skincare, haircare, grooming, and wellness products',
+    sentimentDimensions: ['effectiveness', 'texture', 'scent', 'hydration', 'value'],
+  },
+  'home-office-furniture': {
+    label: 'Home & Office Furniture',
     icon: '🪑',
-    description: 'Ergonomic and executive chairs for home office and workplace',
-    sentimentDimensions: ['lumbar_support', 'comfort', 'adjustability', 'build_quality', 'assembly', 'value'],
+    description: 'Desks, chairs, shelving, beds, and home organization',
+    sentimentDimensions: ['comfort', 'build_quality', 'assembly', 'adjustability', 'value'],
   },
-  'robot-vacuums': {
-    label: 'Robot Vacuums',
-    icon: '🤖',
-    description: 'Autonomous robot vacuums and mop combos for automatic floor care',
-    sentimentDimensions: ['suction_power', 'navigation', 'app_experience', 'noise_level', 'durability', 'value'],
+  'outdoor-garden': {
+    label: 'Outdoor & Garden',
+    icon: '🌿',
+    description: 'Patio furniture, grills, gardening tools, and outdoor equipment',
+    sentimentDimensions: ['durability', 'build_quality', 'value', 'customer_service', 'effectiveness'],
   },
-  'skincare-moisturizers': {
-    label: 'Skincare Moisturizers',
-    icon: '✨',
-    description: 'Daily facial and body moisturizers for all skin types',
-    sentimentDimensions: ['hydration', 'texture', 'effectiveness', 'scent', 'absorption', 'value'],
+  'toys-gaming': {
+    label: 'Toys & Gaming',
+    icon: '🎮',
+    description: 'Video games, board games, kids toys, and hobby gear',
+    sentimentDimensions: ['durability', 'value', 'build_quality', 'customer_service', 'effectiveness'],
+  },
+  'pet-supplies': {
+    label: 'Pet Supplies',
+    icon: '🐾',
+    description: 'Pet food, beds, toys, grooming tools, and accessories',
+    sentimentDimensions: ['durability', 'value', 'effectiveness', 'build_quality', 'customer_service'],
+  },
+  'health-wellness': {
+    label: 'Health & Wellness',
+    icon: '💊',
+    description: 'Supplements, fitness trackers, massagers, and medical devices',
+    sentimentDimensions: ['effectiveness', 'comfort', 'durability', 'value', 'customer_service'],
+  },
+  'tools-automotive': {
+    label: 'Tools & Automotive',
+    icon: '🔧',
+    description: 'Power tools, hand tools, car accessories, and garage essentials',
+    sentimentDimensions: ['durability', 'build_quality', 'value', 'effectiveness', 'customer_service'],
   },
 };
 
 export const STARTER_QUERIES = [
-  { query: 'wireless headphones for travel and work calls', category: 'wireless-headphones' as Category },
-  { query: 'running shoes for daily training with wide feet', category: 'running-shoes' as Category },
-  { query: 'ergonomic office chair for back pain under $600', category: 'office-chairs' as Category },
-  { query: 'robot vacuum for pet hair on carpet and hardwood', category: 'robot-vacuums' as Category },
-  { query: 'gentle moisturizer for sensitive and eczema-prone skin', category: 'skincare-moisturizers' as Category },
+  { query: 'wireless noise-cancelling headphones for travel under $300', category: 'electronics' as Category },
+  { query: 'robot vacuum for pet hair on carpet and hardwood', category: 'home-appliances' as Category },
+  { query: 'running shoes for daily training with wide feet', category: 'fitness-sports' as Category },
+  { query: 'ergonomic office chair for back pain under $600', category: 'home-office-furniture' as Category },
+  { query: 'gentle moisturizer for sensitive and eczema-prone skin', category: 'beauty-personal-care' as Category },
 ];

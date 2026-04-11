@@ -46,6 +46,8 @@ export default function App() {
       if (filters.minPrice !== undefined) params.set('minPrice', String(filters.minPrice));
       if (filters.maxPrice !== undefined) params.set('maxPrice', String(filters.maxPrice));
       if (filters.maxShippingDays !== undefined) params.set('maxDays', String(filters.maxShippingDays));
+      if (filters.includeSites?.length) params.set('includeSites', filters.includeSites.join(','));
+      if (filters.excludeSites?.length) params.set('excludeSites', filters.excludeSites.join(','));
 
       // Fire the async fetch outside of setState
       const fetchAndRank = async () => {
@@ -146,7 +148,7 @@ export default function App() {
   const clearFilters = useCallback(() => {
     setState(prev => ({
       ...prev,
-      currentFilters: { ...INITIAL_FILTERS, query: prev.currentQuery },
+      currentFilters: { ...INITIAL_FILTERS, query: prev.currentQuery, includeSites: undefined, excludeSites: undefined },
     }));
   }, []);
 

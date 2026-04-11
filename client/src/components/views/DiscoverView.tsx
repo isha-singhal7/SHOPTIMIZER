@@ -1,18 +1,21 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { useApp } from '@/lib/store';
 import { STARTER_QUERIES, CATEGORY_META, Category } from '@/lib/data';
-import { SearchFilters } from '@/lib/ranking';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Slider } from '@/components/ui/slider';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, SlidersHorizontal, X, ChevronDown, ChevronUp, Sparkles, Clock, ArrowRight } from 'lucide-react';
+import { Search, SlidersHorizontal, X, ChevronDown, ChevronUp, Sparkles, Clock, ArrowRight, Check, Plus, Ban } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+// All stores surfaced in the filter UI
+const KNOWN_STORES = [
+  'Amazon', 'Walmart', 'Target', 'Best Buy',
+  'Costco', 'eBay', 'Etsy', 'Wayfair',
+  'Home Depot', 'Chewy',
+];
 
 export function DiscoverView() {
   const { currentQuery, setQuery, currentFilters, setFilters, runSearch, isSearching, searchHistory, filtersExpanded, setFiltersExpanded } = useApp();
   const [inputValue, setInputValue] = useState(currentQuery);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const handleSearch = () => {
     if (!inputValue.trim()) return;
@@ -40,42 +43,80 @@ export function DiscoverView() {
     setTimeout(runSearch, 50);
   };
 
+  const hasActiveFilters = !!(
+    currentFilters.category ||
+    currentFilters.minPrice !== undefined ||
+    currentFilters.maxPrice !== undefined ||
+    currentFilters.maxShippingDays !== undefined ||
+    currentFilters.includeSites?.length ||
+    currentFilters.excludeSites?.length
+  );
+
   return (
     <div className="min-h-full flex flex-col">
-      {/* Header */}
-      <div className="px-8 pt-10 pb-8">
+
+      {/* ── How-to strip ─────────────────────────────────────────────────── */}
+      <div className="px-8 pt-7 pb-2">
+        <div className="max-w-2xl">
+          <div className="flex items-stretch gap-0 rounded-xl border border-border bg-card overflow-hidden">
+            {[
+              { num: '1', title: 'Describe what you need', detail: 'Type in plain language — include budget, use case, or any must-haves.' },
+              { num: '2', title: 'Set filters (optional)', detail: 'Narrow by price, delivery speed, store, or minimum rating.' },
+              { num: '3', title: 'Browse & save results', detail: 'Click Details for the full breakdown, Save to shortlist, or Compare side-by-side.' },
+            ].map((step, i, arr) => (
+              <div
+                key={step.num}
+                className={cn(
+                  'flex-1 px-4 py-3',
+                  i < arr.length - 1 && 'border-r border-border'
+                )}
+              >
+                <div className="flex items-center gap-1.5 mb-1">
+                  <span className="w-4 h-4 rounded-full bg-primary/15 text-primary text-[10px] font-bold flex items-center justify-center flex-shrink-0">{step.num}</span>
+                  <span className="text-xs font-semibold text-foreground">{step.title}</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-snug">{step.detail}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Header ───────────────────────────────────────────────────────── */}
+      <div className="px-8 pt-6 pb-5">
         <div className="max-w-2xl">
           <div className="flex items-center gap-2 mb-2">
             <Sparkles size={16} className="text-primary" />
             <span className="text-xs font-medium text-muted-foreground uppercase tracking-widest">AI-Powered Product Discovery</span>
           </div>
-          <h1 className="text-xl font-semibold text-foreground mb-1">What are you looking for?</h1>
+          <h1 className="text-xl font-semibold text-foreground mb-0.5">What are you looking for?</h1>
           <p className="text-sm text-muted-foreground">
-            Describe what you need in plain language. We synthesize reviews, ratings, and community signals to find the best match.
+            Describe what you need — we'll rank real listings by reviews, ratings, and value.
           </p>
         </div>
       </div>
 
-      {/* Search area */}
+      {/* ── Search area ──────────────────────────────────────────────────── */}
       <div className="px-8 pb-6">
         <div className="max-w-2xl">
-          <div className="relative search-input rounded-xl border-2 border-border bg-card transition-all duration-200 focus-within:border-primary/50"
-            style={{ boxShadow: '0 2px 8px hsl(var(--foreground) / 0.04)' }}>
+          <div
+            className="relative search-input rounded-xl border-2 border-border bg-card transition-all duration-200 focus-within:border-primary/50"
+            style={{ boxShadow: '0 2px 8px hsl(var(--foreground) / 0.04)' }}
+          >
             <div className="flex items-start gap-3 p-4">
               <Search size={16} className="text-muted-foreground mt-1 flex-shrink-0" />
               <textarea
-                ref={inputRef}
                 value={inputValue}
                 onChange={e => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="e.g. wireless headphones for travel and work calls under $300 with excellent noise cancellation..."
+                placeholder="e.g. noise-cancelling headphones under $200 for long flights..."
                 className="flex-1 resize-none bg-transparent text-sm text-foreground placeholder:text-muted-foreground/60 outline-none min-h-[48px] leading-relaxed"
                 rows={2}
                 data-testid="input-search-query"
               />
             </div>
 
-            {/* Optional filters bar */}
+            {/* Filter chips row */}
             <div className="border-t border-border px-4 py-2.5 flex items-center gap-2 flex-wrap">
               <CategoryChip
                 value={currentFilters.category}
@@ -92,7 +133,12 @@ export function DiscoverView() {
               />
               <button
                 onClick={() => setFiltersExpanded(!filtersExpanded)}
-                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors ml-auto"
+                className={cn(
+                  'flex items-center gap-1 text-xs transition-colors ml-auto',
+                  filtersExpanded || hasActiveFilters
+                    ? 'text-primary font-medium'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
                 data-testid="button-toggle-filters"
               >
                 <SlidersHorizontal size={12} />
@@ -128,20 +174,31 @@ export function DiscoverView() {
                 </span>
               )}
             </Button>
-            {(inputValue || currentFilters.category) && (
+            {(inputValue || hasActiveFilters) && (
               <button
-                onClick={() => { setInputValue(''); setQuery(''); setFilters({ category: undefined, minPrice: undefined, maxPrice: undefined, maxShippingDays: undefined }); }}
+                onClick={() => {
+                  setInputValue('');
+                  setQuery('');
+                  setFilters({
+                    category: undefined,
+                    minPrice: undefined,
+                    maxPrice: undefined,
+                    maxShippingDays: undefined,
+                    includeSites: undefined,
+                    excludeSites: undefined,
+                  });
+                }}
                 className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
               >
-                <X size={12} /> Clear
+                <X size={12} /> Clear all
               </button>
             )}
           </div>
         </div>
       </div>
 
-      {/* Starter prompts */}
-      <div className="px-8 pb-8">
+      {/* ── Starter prompts ──────────────────────────────────────────────── */}
+      <div className="px-8 pb-6">
         <div className="max-w-2xl">
           <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wider">Try a sample query</p>
           <div className="space-y-2">
@@ -161,9 +218,9 @@ export function DiscoverView() {
         </div>
       </div>
 
-      {/* Search history */}
+      {/* ── Search history ───────────────────────────────────────────────── */}
       {searchHistory.length > 0 && (
-        <div className="px-8 pb-8">
+        <div className="px-8 pb-6">
           <div className="max-w-2xl">
             <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wider flex items-center gap-1.5">
               <Clock size={11} /> Recent searches
@@ -183,7 +240,7 @@ export function DiscoverView() {
         </div>
       )}
 
-      {/* Category browse */}
+      {/* ── Category browse ──────────────────────────────────────────────── */}
       <div className="px-8 pb-10">
         <div className="max-w-2xl">
           <p className="text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wider">Browse by category</p>
@@ -258,11 +315,11 @@ function PriceChip({ min, max, onChange }: { min?: number; max?: number; onChang
               className="w-full text-xs border border-border rounded px-2 py-1.5 bg-background"
             />
           </div>
-          <div className="flex gap-2">
-            {[['Under $100', 0, 100], ['$100–250', 100, 250], ['$250–500', 250, 500], ['$500+', 500, undefined]].map(([label, mn, mx]) => (
+          <div className="grid grid-cols-2 gap-1.5">
+            {[['Under $50', 0, 50], ['Under $100', 0, 100], ['$100–250', 100, 250], ['$250–500', 250, 500], ['$500–1k', 500, 1000], ['$1k+', 1000, undefined]].map(([label, mn, mx]) => (
               <button key={label as string}
                 onClick={() => { onChange(mn as number, mx as number | undefined); setOpen(false); }}
-                className="text-[10px] px-2 py-1 rounded border border-border hover:bg-muted flex-1">
+                className="text-[10px] px-2 py-1.5 rounded border border-border hover:bg-muted text-center">
                 {label}
               </button>
             ))}
@@ -279,6 +336,7 @@ function PriceChip({ min, max, onChange }: { min?: number; max?: number; onChang
 function DeliveryChip({ value, onChange }: { value?: number; onChange: (days?: number) => void }) {
   const OPTS = [
     { label: 'Any delivery', days: undefined },
+    { label: 'Same day', days: 0 },
     { label: 'Next day', days: 1 },
     { label: '2 days', days: 2 },
     { label: '5 days', days: 5 },
@@ -286,7 +344,7 @@ function DeliveryChip({ value, onChange }: { value?: number; onChange: (days?: n
   const label = OPTS.find(o => o.days === value)?.label ?? 'Any delivery';
   return (
     <Select value={String(value ?? 'any')} onValueChange={v => onChange(v === 'any' ? undefined : +v)}>
-      <SelectTrigger className={cn('h-7 text-xs border-dashed gap-1.5 w-auto min-w-0', value && 'filter-chip-active border-solid')}>
+      <SelectTrigger className={cn('h-7 text-xs border-dashed gap-1.5 w-auto min-w-0', value !== undefined && 'filter-chip-active border-solid')}>
         <SelectValue>{label}</SelectValue>
       </SelectTrigger>
       <SelectContent>
@@ -298,61 +356,147 @@ function DeliveryChip({ value, onChange }: { value?: number; onChange: (days?: n
   );
 }
 
+// ── ADVANCED FILTERS ────────────────────────────────────────────────────────
+
 function AdvancedFilters() {
   const { currentFilters, setFilters } = useApp();
+  const includeSites = currentFilters.includeSites ?? [];
+  const excludeSites = currentFilters.excludeSites ?? [];
+
+  const toggleStore = (store: string, mode: 'include' | 'exclude') => {
+    if (mode === 'include') {
+      const newExclude = excludeSites.filter(s => s !== store); // can't be in both
+      if (includeSites.includes(store)) {
+        setFilters({ includeSites: includeSites.filter(s => s !== store), excludeSites: newExclude });
+      } else {
+        setFilters({ includeSites: [...includeSites, store], excludeSites: newExclude });
+      }
+    } else {
+      const newInclude = includeSites.filter(s => s !== store);
+      if (excludeSites.includes(store)) {
+        setFilters({ excludeSites: excludeSites.filter(s => s !== store), includeSites: newInclude });
+      } else {
+        setFilters({ excludeSites: [...excludeSites, store], includeSites: newInclude });
+      }
+    }
+  };
+
   return (
-    <div className="grid grid-cols-2 gap-5">
+    <div className="space-y-5">
+      {/* Rating + review volume */}
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-2 block">Minimum rating</label>
+          <Select value={String(currentFilters.minRating ?? '0')} onValueChange={v => setFilters({ minRating: +v || undefined })}>
+            <SelectTrigger className="h-8 text-xs">
+              <SelectValue placeholder="Any rating" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="0">Any rating</SelectItem>
+              <SelectItem value="3.5">3.5+ stars</SelectItem>
+              <SelectItem value="4">4.0+ stars</SelectItem>
+              <SelectItem value="4.5">4.5+ stars</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-2 block">Min. review count</label>
+          <Select value={String(currentFilters.minReviewCount ?? '0')} onValueChange={v => setFilters({ minReviewCount: +v || undefined })}>
+            <SelectTrigger className="h-8 text-xs">
+              <SelectValue placeholder="Any volume" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="0">Any volume</SelectItem>
+              <SelectItem value="50">50+ reviews</SelectItem>
+              <SelectItem value="100">100+ reviews</SelectItem>
+              <SelectItem value="500">500+ reviews</SelectItem>
+              <SelectItem value="2000">2,000+ reviews</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Store filter */}
       <div>
-        <label className="text-xs font-medium text-muted-foreground mb-2 block">Minimum rating</label>
-        <Select value={String(currentFilters.minRating ?? '0')} onValueChange={v => setFilters({ minRating: +v || undefined })}>
-          <SelectTrigger className="h-8 text-xs">
-            <SelectValue placeholder="Any rating" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="0">Any rating</SelectItem>
-            <SelectItem value="3.5">3.5+ stars</SelectItem>
-            <SelectItem value="4">4.0+ stars</SelectItem>
-            <SelectItem value="4.5">4.5+ stars</SelectItem>
-          </SelectContent>
-        </Select>
+        <label className="text-xs font-medium text-muted-foreground mb-1 block">Shopping stores</label>
+        <p className="text-[11px] text-muted-foreground mb-2.5">
+          Click once to <span className="text-emerald-600 dark:text-emerald-400 font-medium">include only</span> selected stores, or right-click / double-click to <span className="text-red-500 font-medium">exclude</span> them.
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {KNOWN_STORES.map(store => {
+            const isIncluded = includeSites.includes(store);
+            const isExcluded = excludeSites.includes(store);
+            return (
+              <button
+                key={store}
+                onClick={() => toggleStore(store, 'include')}
+                onContextMenu={e => { e.preventDefault(); toggleStore(store, 'exclude'); }}
+                className={cn(
+                  'flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full border transition-all',
+                  isIncluded
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 text-emerald-700 dark:text-emerald-300 font-medium'
+                    : isExcluded
+                      ? 'bg-red-50 dark:bg-red-950/40 border-red-400 text-red-600 dark:text-red-400 font-medium line-through opacity-70'
+                      : 'border-border text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                )}
+                title={isIncluded ? `Only show ${store} results` : isExcluded ? `Excluding ${store}` : `Click to include only ${store} · Right-click to exclude`}
+                data-testid={`store-filter-${store.replace(/\s+/g, '-').toLowerCase()}`}
+              >
+                {isIncluded && <Check size={10} className="flex-shrink-0" />}
+                {isExcluded && <Ban size={10} className="flex-shrink-0" />}
+                {store}
+              </button>
+            );
+          })}
+        </div>
+        {(includeSites.length > 0 || excludeSites.length > 0) && (
+          <div className="flex items-center gap-3 mt-2.5">
+            {includeSites.length > 0 && (
+              <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                Only: {includeSites.join(', ')}
+              </span>
+            )}
+            {excludeSites.length > 0 && (
+              <span className="text-[11px] text-red-500">
+                Excluding: {excludeSites.join(', ')}
+              </span>
+            )}
+            <button
+              onClick={() => setFilters({ includeSites: [], excludeSites: [] })}
+              className="text-[11px] text-muted-foreground hover:text-foreground underline ml-auto"
+            >
+              Reset stores
+            </button>
+          </div>
+        )}
       </div>
 
-      <div>
-        <label className="text-xs font-medium text-muted-foreground mb-2 block">Min. review count</label>
-        <Select value={String(currentFilters.minReviewCount ?? '0')} onValueChange={v => setFilters({ minReviewCount: +v || undefined })}>
-          <SelectTrigger className="h-8 text-xs">
-            <SelectValue placeholder="Any volume" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="0">Any volume</SelectItem>
-            <SelectItem value="100">100+ reviews</SelectItem>
-            <SelectItem value="500">500+ reviews</SelectItem>
-            <SelectItem value="2000">2,000+ reviews</SelectItem>
-            <SelectItem value="5000">5,000+ reviews</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="col-span-2">
-        <label className="text-xs font-medium text-muted-foreground mb-2 block">Dealbreakers <span className="font-normal">(comma-separated)</span></label>
-        <input
-          type="text"
-          placeholder="e.g. loud, peeling, connectivity issues"
-          value={currentFilters.dealbreakers?.join(', ') ?? ''}
-          onChange={e => setFilters({ dealbreakers: e.target.value ? e.target.value.split(',').map(s => s.trim()).filter(Boolean) : undefined })}
-          className="w-full text-xs border border-border rounded-md px-3 py-2 bg-background focus:outline-none focus:ring-1 focus:ring-primary"
-        />
-      </div>
-
-      <div className="col-span-2">
-        <label className="text-xs font-medium text-muted-foreground mb-2 block">Required features <span className="font-normal">(comma-separated)</span></label>
-        <input
-          type="text"
-          placeholder="e.g. ANC, USB-C, multipoint, foldable"
-          value={currentFilters.requiredFeatures?.join(', ') ?? ''}
-          onChange={e => setFilters({ requiredFeatures: e.target.value ? e.target.value.split(',').map(s => s.trim()).filter(Boolean) : undefined })}
-          className="w-full text-xs border border-border rounded-md px-3 py-2 bg-background focus:outline-none focus:ring-1 focus:ring-primary"
-        />
+      {/* Dealbreakers + required features */}
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-2 block">
+            Dealbreakers <span className="font-normal">(comma-separated)</span>
+          </label>
+          <input
+            type="text"
+            placeholder="e.g. loud, peeling, connectivity issues"
+            value={currentFilters.dealbreakers?.join(', ') ?? ''}
+            onChange={e => setFilters({ dealbreakers: e.target.value ? e.target.value.split(',').map(s => s.trim()).filter(Boolean) : undefined })}
+            className="w-full text-xs border border-border rounded-md px-3 py-2 bg-background focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </div>
+        <div>
+          <label className="text-xs font-medium text-muted-foreground mb-2 block">
+            Required features <span className="font-normal">(comma-separated)</span>
+          </label>
+          <input
+            type="text"
+            placeholder="e.g. USB-C, waterproof, wireless"
+            value={currentFilters.requiredFeatures?.join(', ') ?? ''}
+            onChange={e => setFilters({ requiredFeatures: e.target.value ? e.target.value.split(',').map(s => s.trim()).filter(Boolean) : undefined })}
+            className="w-full text-xs border border-border rounded-md px-3 py-2 bg-background focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </div>
       </div>
     </div>
   );

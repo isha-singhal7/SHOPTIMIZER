@@ -12,6 +12,8 @@ export interface SearchFilters {
   minRating?: number;
   minReviewCount?: number;
   retailers?: string[];
+  includeSites?: string[];   // only show results from these stores
+  excludeSites?: string[];   // hide results from these stores
   requiredFeatures?: string[];
   dealbreakers?: string[];
   sentimentPriorities?: Partial<Record<SentimentDimension, number>>; // 0-100 weight
@@ -80,13 +82,24 @@ interface ParsedQuery {
 }
 
 const KEYWORD_CATEGORY_MAP: Record<string, Category> = {
-  headphone: 'wireless-headphones', headphones: 'wireless-headphones', earphone: 'wireless-headphones',
-  'noise cancelling': 'wireless-headphones', anc: 'wireless-headphones', wireless: 'wireless-headphones',
-  shoe: 'running-shoes', shoes: 'running-shoes', sneaker: 'running-shoes', runner: 'running-shoes', running: 'running-shoes',
-  chair: 'office-chairs', chairs: 'office-chairs', ergonomic: 'office-chairs', 'office chair': 'office-chairs',
-  vacuum: 'robot-vacuums', robot: 'robot-vacuums', roomba: 'robot-vacuums', 'robot vacuum': 'robot-vacuums',
-  moisturizer: 'skincare-moisturizers', cream: 'skincare-moisturizers', skincare: 'skincare-moisturizers',
-  'face cream': 'skincare-moisturizers', lotion: 'skincare-moisturizers', serum: 'skincare-moisturizers',
+  headphone: 'electronics', headphones: 'electronics', earphone: 'electronics',
+  'noise cancelling': 'electronics', anc: 'electronics', wireless: 'electronics',
+  laptop: 'electronics', phone: 'electronics', speaker: 'electronics', tablet: 'electronics',
+  shoe: 'fitness-sports', shoes: 'fitness-sports', sneaker: 'fitness-sports', runner: 'fitness-sports', running: 'fitness-sports',
+  gym: 'fitness-sports', dumbbell: 'fitness-sports', treadmill: 'fitness-sports', yoga: 'fitness-sports',
+  chair: 'home-office-furniture', chairs: 'home-office-furniture', ergonomic: 'home-office-furniture', 'office chair': 'home-office-furniture',
+  desk: 'home-office-furniture', sofa: 'home-office-furniture', couch: 'home-office-furniture', shelf: 'home-office-furniture',
+  vacuum: 'home-appliances', robot: 'home-appliances', roomba: 'home-appliances', 'robot vacuum': 'home-appliances',
+  purifier: 'home-appliances', washer: 'home-appliances', dryer: 'home-appliances', dishwasher: 'home-appliances',
+  moisturizer: 'beauty-personal-care', cream: 'beauty-personal-care', skincare: 'beauty-personal-care',
+  'face cream': 'beauty-personal-care', lotion: 'beauty-personal-care', serum: 'beauty-personal-care',
+  shampoo: 'beauty-personal-care', conditioner: 'beauty-personal-care', sunscreen: 'beauty-personal-care',
+  blender: 'kitchen-cooking', cookware: 'kitchen-cooking', coffee: 'kitchen-cooking', pot: 'kitchen-cooking',
+  grill: 'outdoor-garden', lawn: 'outdoor-garden', garden: 'outdoor-garden', patio: 'outdoor-garden',
+  toy: 'toys-gaming', game: 'toys-gaming', gaming: 'toys-gaming', console: 'toys-gaming',
+  dog: 'pet-supplies', cat: 'pet-supplies', pet: 'pet-supplies', treats: 'pet-supplies',
+  supplement: 'health-wellness', vitamin: 'health-wellness', massager: 'health-wellness', tracker: 'health-wellness',
+  drill: 'tools-automotive', wrench: 'tools-automotive', car: 'tools-automotive', tire: 'tools-automotive',
 };
 
 const SENTIMENT_KEYWORD_MAP: Partial<Record<string, { dim: SentimentDimension; weight: number }>> = {
